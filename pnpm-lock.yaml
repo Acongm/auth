@@ -14,10 +14,10 @@ importers:
 
   apps/auth:
     dependencies:
-      '@acongm/auth-client':
+      '@acongm-peng/auth-client':
         specifier: workspace:*
         version: link:../../packages/auth-client
-      '@acongm/config':
+      '@acongm-peng/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@base-ui/react':
@@ -78,6 +78,9 @@ importers:
 
   packages/auth-client:
     dependencies:
+      '@base-ui/react':
+        specifier: 1.6.0
+        version: 1.6.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@supabase/ssr':
         specifier: ^0.6.1
         version: 0.6.1(@supabase/supabase-js@2.112.0)

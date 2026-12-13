@@ -24,15 +24,6 @@ function json(route: Route, status: number, body: unknown) {
   });
 }
 
-function readJsonBody(route: Route): Record<string, unknown> {
-  try {
-    const body = route.request().postDataJSON();
-    return body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 function createSession(kind: Exclude<AuthMockKind, 'none'>) {
   const authenticated = kind === 'authenticated';
   return {
@@ -101,12 +92,9 @@ function createMe(kind: Exclude<AuthMockKind, 'none'>) {
   };
 }
 
-export async function installAuthQualityGateMocks(
-  page: Page,
-  options: AuthMockOptions = {},
-) {
+export async function installAuthQualityGateMocks(page: Page, options: AuthMockOptions = {}) {
   const kind = options.kind ?? 'anonymous';
-  const session = kind === 'none' ? null : createSession(kind);
+  let session = kind === 'none' ? null : createSession(kind);
   let me = kind === 'none' ? null : createMe(kind);
 
   await page.route('**/api/auth/public-config', (route) =>
@@ -116,84 +104,55 @@ export async function installAuthQualityGateMocks(
     }),
   );
 
-  await page.route('**/auth/v1/**', (route) => {
-    const url = route.request().url();
-    const method = route.request().method();
-    if (!session) {
+  await page.route('**/api/auth/session', (route) =>
+    json(route, 200, { authenticated: false }),
+  );
+  if (!process.env.L5_SUPABASE_URL)
+    await page.route('**/auth/v1/**', (route) => {
+      const url = route.request().url();
+      const method = route.request().method();
+      if (url.includes('/token?grant_type=password') && method === 'POST') {
+        session = createSession('authenticated');
+        me = createMe('authenticated');
+        return json(route, 200, session);
+      }
+      if (!session) {
+        if (url.includes('/auth/v1/user') && method === 'GET') {
+          return json(route, 401, { message: 'no session' });
+        }
+        return json(route, 200, { session: null });
+      }
       if (url.includes('/auth/v1/user') && method === 'GET') {
-        return json(route, 401, { message: 'no session' });
+        return json(route, 200, session.user);
       }
-      return json(route, 200, { session: null });
-    }
-    if (url.includes('/auth/v1/user') && method === 'GET') {
-      return json(route, 200, session.user);
-    }
-    if (url.includes('/auth/v1/session') && method === 'GET') {
-      return json(route, 200, { session });
-    }
-    if (url.includes('/auth/v1/token') && method === 'POST') {
-      return json(route, 200, session);
-    }
-    return json(route, 200, {});
-  });
-
-  await page.route('**/api/user/**', (route) => {
-    const pathname = new URL(route.request().url()).pathname.replace(/\/$/, '');
-    const method = route.request().method();
-    if (!me) {
-      return json(route, 401, { message: 'unauthenticated' });
-    }
-
-    if (pathname.endsWith('/me') && method === 'GET') {
-      return json(route, 200, me);
-    }
-    if (pathname.endsWith('/profile') && method === 'PATCH') {
-      const body = readJsonBody(route);
-      if (typeof body.displayName === 'string' || body.displayName === null) {
-        me = {
-          ...me,
-          name: typeof body.displayName === 'string' ? body.displayName : me.name,
-          profile: me.profile
-            ? {
-                ...me.profile,
-                displayName:
-                  typeof body.displayName === 'string' ? body.displayName : null,
-                display_name:
-                  typeof body.displayName === 'string' ? body.displayName : null,
-              }
-            : me.profile,
-          userInfo: {
-            ...me.userInfo,
-            displayName:
-              typeof body.displayName === 'string'
-                ? body.displayName
-                : me.userInfo.displayName,
-          },
-        };
+      if (url.includes('/auth/v1/session') && method === 'GET') {
+        return json(route, 200, { session });
       }
-      return json(route, 200, { profile: me.profile, userInfo: me.userInfo });
+      if (url.includes('/auth/v1/token') && method === 'POST') {
+        return json(route, 200, session);
+      }
+      return json(route, 200, {});
+    });
+
+  await page.route('**/api/user/**', async (route) => {
+    const url = process.env.L5_SUPABASE_URL;
+    if (url) {
+      const authorization = route.request().headers().authorization;
+      if (!authorization) return json(route, 401, {});
+      const result = await page.request.get(url + '/auth/v1/user', {
+        headers: { authorization, apikey: process.env.L5_SUPABASE_KEY! },
+      });
+      if (!result.ok()) return json(route, 401, {});
+      const user = await result.json();
+      const profile = createMe('authenticated');
+      return json(route, 200, {
+        ...profile,
+        id: user.id,
+        email: user.email,
+        userInfo: { ...profile.userInfo, id: user.id, email: user.email },
+      });
     }
-    if (pathname.endsWith('/settings') && method === 'GET') {
-      return json(route, 200, me.settings);
-    }
-    if (pathname.endsWith('/settings') && method === 'PATCH') {
-      const body = readJsonBody(route);
-      const nextPrompt =
-        body.defaultPrompt === null
-          ? ''
-          : typeof body.defaultPrompt === 'string'
-            ? body.defaultPrompt
-            : me.settings.chat.defaultPrompt;
-      me = {
-        ...me,
-        settings: {
-          ...me.settings,
-          chat: { ...me.settings.chat, defaultPrompt: nextPrompt },
-        },
-      };
-      return json(route, 200, { settings: me.settings, userInfo: me.userInfo });
-    }
-    return json(route, 404, { message: `unmocked user route: ${pathname}` });
+    return me ? json(route, 200, me) : json(route, 401, {});
   });
 
   if (!session) {

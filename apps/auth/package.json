@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@acongm/auth-client": "workspace:*",
-    "@acongm/config": "workspace:*",
+    "@acongm-peng/auth-client": "workspace:*",
+    "@acongm-peng/config": "workspace:*",
     "@base-ui/react": "1.6.0",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.1",

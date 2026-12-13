@@ -8,7 +8,7 @@ import {
   signInWithPassword,
   signUpWithPassword,
   startOAuthFlow,
-} from "@acongm/auth-client";
+} from "@acongm-peng/auth-client";
 import { AuthShell, SocialSignInButton } from "@/components/auth-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

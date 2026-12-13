@@ -20,12 +20,20 @@ export type UserInfoView = {
   source: 'profile' | 'auth' | 'fallback' | string;
 };
 
+export type AgentSkill = {
+  id: string;
+  name: string;
+  content: string;
+  enabled: boolean;
+};
+
 export type UserSettingsView = {
   language: string;
   theme: 'system' | 'light' | 'dark' | string;
   chat?: {
     defaultModel: string;
     defaultPrompt: string;
+    skills: AgentSkill[];
   };
   preferences: Record<string, unknown>;
   schemaVersion?: number;
@@ -57,6 +65,7 @@ export type UpdateUserSettings = {
   theme?: 'system' | 'light' | 'dark' | string;
   defaultModel?: string;
   defaultPrompt?: string | null;
+  skills?: AgentSkill[] | null;
   preferences?: Record<string, unknown>;
 };
 
@@ -89,8 +98,6 @@ export class UserApiError extends Error {
 
 const DEFAULT_USER_API = '/api/user';
 const DEFAULT_AUTH_API = '/api/auth';
-const AUTH_API_FALLBACK = 'https://api.acongm.com/api/auth';
-const SESSION_CACHE_TTL_MS = 15_000;
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -212,7 +219,26 @@ function normalizeSettingsChat(raw: unknown): UserSettingsView['chat'] {
   return {
     defaultModel,
     defaultPrompt: asString(row.defaultPrompt) ?? '',
+    skills: normalizeAgentSkills(row.skills),
   };
+}
+
+function normalizeAgentSkills(value: unknown): AgentSkill[] {
+  if (!Array.isArray(value)) return [];
+  const skills: AgentSkill[] = [];
+  for (const [index, item] of value.entries()) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const name = asString(row.name);
+    if (!name) continue;
+    skills.push({
+      id: asString(row.id) ?? `skill-${index + 1}`,
+      name,
+      content: typeof row.content === 'string' ? row.content : '',
+      enabled: row.enabled !== false,
+    });
+  }
+  return skills;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -268,25 +294,10 @@ export type AuthSessionView = {
   accessToken: string | null;
 };
 
-let cachedAuthSession: { at: number; value: AuthSessionView } | null = null;
-let authSessionInFlight: Promise<AuthSessionView> | null = null;
+let authSessionInFlight: Promise<AuthSessionView> | undefined;
 
 export function clearAuthSessionCache() {
-  cachedAuthSession = null;
-  authSessionInFlight = null;
-}
-
-function peekAuthSessionCache(): AuthSessionView | null {
-  if (!cachedAuthSession) return null;
-  if (Date.now() - cachedAuthSession.at > SESSION_CACHE_TTL_MS) {
-    cachedAuthSession = null;
-    return null;
-  }
-  return cachedAuthSession.value;
-}
-
-function rememberAuthSession(value: AuthSessionView) {
-  cachedAuthSession = { at: Date.now(), value };
+  authSessionInFlight = undefined;
 }
 
 function userMeFromAuthSession(session: AuthSessionView): UserMe | null {
@@ -356,10 +367,7 @@ export async function getUserInfo(options: {
   accessToken?: string;
   baseUrl?: string;
 }): Promise<UserMe> {
-  if (!options.baseUrl) {
-    const peeked = peekAuthSessionCache();
-    const fromCache = peeked ? userMeFromAuthSession(peeked) : null;
-    if (fromCache) return fromCache;
+  if (!options.baseUrl && !options.accessToken) {
     const fromSession = await getAuthSession().catch(() => null);
     const mapped = fromSession ? userMeFromAuthSession(fromSession) : null;
     if (mapped) return mapped;
@@ -381,59 +389,27 @@ function normalizeAuthSession(body: AuthSessionView): AuthSessionView {
 async function fetchAuthSession(options?: {
   baseUrl?: string;
 }): Promise<AuthSessionView> {
-  const urls = options?.baseUrl
-    ? [`${options.baseUrl.replace(/\/$/, '')}/session`]
-    : [`${DEFAULT_AUTH_API}/session`, `${AUTH_API_FALLBACK}/session`];
-
-  let lastError: unknown;
-  for (const url of urls) {
-    try {
-      const response = await fetch(url, {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-      });
-      if (!response.ok) continue;
-      const body = (await response.json()) as AuthSessionView;
-      if (body && typeof body === 'object') {
-        return normalizeAuthSession(body);
-      }
-    } catch (error) {
-      lastError = error;
-    }
+  const url = (options?.baseUrl || DEFAULT_AUTH_API).replace(/\/$/, '') + '/session';
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new UserApiError('Session request failed', response.status, 'SESSION_REQUEST_FAILED');
   }
-
-  throw new UserApiError(
-    lastError instanceof Error ? lastError.message : 'Session request failed',
-    0,
-    'SESSION_REQUEST_FAILED',
-  );
+  return normalizeAuthSession(await response.json());
 }
 
-/**
- * Keycloak-like session probe. Uses Bearer and/or `.acongm.com` cookies.
- * Tries same-origin BFF first, then api.acongm.com.
- */
-export async function getAuthSession(options?: {
-  baseUrl?: string;
-}): Promise<AuthSessionView> {
-  if (options?.baseUrl) {
-    return fetchAuthSession(options);
-  }
-
-  const cached = peekAuthSessionCache();
-  if (cached) return cached;
+// Share only concurrent reads. A completed identity must never survive sign-out.
+export function getAuthSession(options?: { baseUrl?: string }): Promise<AuthSessionView> {
+  if (options?.baseUrl || typeof window === 'undefined') return fetchAuthSession(options);
   if (authSessionInFlight) return authSessionInFlight;
-
-  authSessionInFlight = fetchAuthSession()
-    .then((value) => {
-      rememberAuthSession(value);
-      return value;
-    })
-    .finally(() => {
-      authSessionInFlight = null;
-    });
-  return authSessionInFlight;
+  const pending = fetchAuthSession().finally(() => {
+    if (authSessionInFlight === pending) clearAuthSessionCache();
+  });
+  authSessionInFlight = pending;
+  return pending;
 }
 
 export async function getUserProfile(options: {
@@ -464,6 +440,7 @@ export async function updateUserSettings(
   if (patch.theme !== undefined) body.theme = patch.theme;
   if (patch.defaultModel !== undefined) body.defaultModel = patch.defaultModel;
   if (patch.defaultPrompt !== undefined) body.defaultPrompt = patch.defaultPrompt;
+  if (patch.skills !== undefined) body.skills = patch.skills;
   if (patch.preferences !== undefined) body.preferences = patch.preferences;
 
   if (Object.keys(body).length === 0) {

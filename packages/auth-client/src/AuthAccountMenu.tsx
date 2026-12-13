@@ -1,12 +1,7 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useState, type ReactNode } from 'react';
+import { Menu } from '@base-ui/react/menu';
 import { getAuthBaseUrl } from './client';
 
 function avatarChar(label: string): string {
@@ -68,29 +63,8 @@ export function AuthAccountMenu({
   menuFooter,
 }: AuthAccountMenuProps) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const title =
-    email && email !== label ? `${label} · ${email}` : label;
+  const title = email && email !== label ? `${label} · ${email}` : label;
   const accountBase = `${getAuthBaseUrl().replace(/\/$/, '')}/account`;
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   const triggerClass =
     variant === 'icon' || variant === 'avatar'
@@ -99,102 +73,81 @@ export function AuthAccountMenu({
 
   return (
     <div
-      ref={rootRef}
       className="acongm-auth-menu"
       data-variant={variant}
       data-open={open ? 'true' : 'false'}
     >
-      <button
-        type="button"
-        className={triggerClass}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        title={title}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {variant === 'icon' || variant === 'avatar' ? (
-          photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              className="acongm-auth-icon-btn__photo"
-              src={photo}
-              alt=""
-              width={22}
-              height={22}
-              referrerPolicy="no-referrer"
-              decoding="async"
-            />
-          ) : (
-            <span className="acongm-auth-icon-btn__mark" aria-hidden>
-              {avatarChar(label)}
-            </span>
-          )
-        ) : (
-          <>
-            <UserAvatar label={label} src={photo} />
-            <div className="acongm-auth-user__meta">
-              <span className="acongm-auth-user__name" title={title}>
-                {label}
+      <Menu.Root open={open} onOpenChange={setOpen}>
+        <Menu.Trigger className={triggerClass} title={title}>
+          {variant === 'icon' || variant === 'avatar' ? (
+            photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className="acongm-auth-icon-btn__photo"
+                src={photo}
+                alt=""
+                width={22}
+                height={22}
+                referrerPolicy="no-referrer"
+                decoding="async"
+              />
+            ) : (
+              <span className="acongm-auth-icon-btn__mark" aria-hidden>
+                {avatarChar(label)}
               </span>
-              {email && email !== label ? (
-                <span className="acongm-auth-user__account" title={email}>
-                  {email}
+            )
+          ) : (
+            <>
+              <UserAvatar label={label} src={photo} />
+              <div className="acongm-auth-user__meta">
+                <span className="acongm-auth-user__name" title={title}>
+                  {label}
                 </span>
-              ) : null}
-            </div>
-            <span className="acongm-auth-menu-trigger__chevron" aria-hidden>
-              ▾
-            </span>
-          </>
-        )}
-      </button>
-
-      {open ? (
-        <div
-          id={menuId}
-          role="menu"
-          className="acongm-auth-menu__panel"
-          aria-label="账号菜单"
-        >
-          <div className="acongm-auth-menu__header">
-            <span className="acongm-auth-menu__header-name">{label}</span>
-            {email ? (
-              <span className="acongm-auth-menu__header-email">{email}</span>
-            ) : null}
-          </div>
-          <a
-            role="menuitem"
-            className="acongm-auth-menu__item"
-            href={accountBase}
-            onClick={() => setOpen(false)}
+                {email && email !== label ? (
+                  <span className="acongm-auth-user__account" title={email}>
+                    {email}
+                  </span>
+                ) : null}
+              </div>
+              <span className="acongm-auth-menu-trigger__chevron" aria-hidden>
+                ▾
+              </span>
+            </>
+          )}
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner
+            side={variant === 'sidebar' ? 'top' : 'bottom'}
+            align={variant === 'sidebar' ? 'start' : 'end'}
+            sideOffset={6}
+            style={{ zIndex: 1300 }}
           >
-            账号
-          </a>
-          <a
-            role="menuitem"
-            className="acongm-auth-menu__item"
-            href={`${accountBase}#settings`}
-            onClick={() => setOpen(false)}
-          >
-            设置
-          </a>
-          <button
-            type="button"
-            role="menuitem"
-            className="acongm-auth-menu__item is-danger"
-            onClick={() => {
-              setOpen(false);
-              onLogout();
-            }}
-          >
-            退出登录
-          </button>
-          {menuFooter ? (
-            <div className="acongm-auth-menu__footer">{menuFooter}</div>
-          ) : null}
-        </div>
-      ) : null}
+            <Menu.Popup
+              style={{ position: 'static' }}
+              className="acongm-auth-menu__panel"
+              aria-label="账号菜单"
+            >
+              <div className="acongm-auth-menu__header">
+                <span className="acongm-auth-menu__header-name">{label}</span>
+                {email ? <span className="acongm-auth-menu__header-email">{email}</span> : null}
+              </div>
+              <Menu.LinkItem className="acongm-auth-menu__item" href={accountBase}>
+                账号
+              </Menu.LinkItem>
+              <Menu.LinkItem
+                className="acongm-auth-menu__item"
+                href={`${accountBase}#settings`}
+              >
+                设置
+              </Menu.LinkItem>
+              <Menu.Item className="acongm-auth-menu__item is-danger" onClick={onLogout}>
+                退出登录
+              </Menu.Item>
+              {menuFooter ? <div className="acongm-auth-menu__footer">{menuFooter}</div> : null}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
     </div>
   );
 }

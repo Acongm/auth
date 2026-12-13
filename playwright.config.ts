@@ -14,18 +14,19 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://127.0.0.1:3100',
+    channel: process.env.PLAYWRIGHT_CHANNEL,
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm --filter @acongm/config build && pnpm --filter @acongm/auth-app dev',
+    command: 'pnpm --filter @acongm-peng/config build && pnpm --filter @acongm/auth-app dev',
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_SITE_URL: 'http://127.0.0.1:3100',
-      NEXT_PUBLIC_SUPABASE_URL: MOCK_SUPABASE_URL,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: MOCK_ANON_KEY,
+      NEXT_PUBLIC_SUPABASE_URL: process.env.L5_SUPABASE_URL || MOCK_SUPABASE_URL,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.L5_SUPABASE_KEY || MOCK_ANON_KEY,
       NEXT_PUBLIC_AUTH_URL: 'http://127.0.0.1:3100',
       NEXT_PUBLIC_AUTH_LOCAL: '1',
       USER_API_UPSTREAM_URL: 'http://127.0.0.1:3100/api/user',

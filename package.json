@@ -4,8 +4,8 @@
   "packageManager": "pnpm@10.33.3",
   "scripts": {
     "dev": "pnpm --filter @acongm/auth-app dev",
-    "build": "pnpm --filter @acongm/config build && pnpm --filter @acongm/auth-client types:check && pnpm --filter @acongm/auth-app build",
-    "typecheck": "pnpm --filter @acongm/config build && pnpm --filter @acongm/auth-client types:check && pnpm -r typecheck",
+    "build": "pnpm --filter @acongm-peng/config build && pnpm --filter @acongm-peng/auth-client types:check && pnpm --filter @acongm/auth-app build",
+    "typecheck": "pnpm --filter @acongm-peng/config build && pnpm --filter @acongm-peng/auth-client types:check && pnpm -r typecheck",
     "lint": "pnpm --filter @acongm/auth-app lint",
     "ui:list": "node scripts/ui-registry.mjs list",
     "ui:view": "node scripts/ui-registry.mjs view core-ui",
@@ -17,9 +17,9 @@
     "ui:sync:forms": "node scripts/ui-registry.mjs sync form-ui",
     "ui:diff:forms": "node scripts/ui-registry.mjs diff form-ui",
     "ui:drift": "node scripts/check-ui-drift.mjs",
-    "test:e2e": "pnpm --filter @acongm/config build && playwright test",
-    "test:e2e:ui": "pnpm --filter @acongm/config build && playwright test --ui",
-    "test:e2e:live": "pnpm --filter @acongm/config build && playwright test --config=playwright.live.config.ts"
+    "test:e2e": "pnpm --filter @acongm-peng/config build && playwright test",
+    "test:e2e:ui": "pnpm --filter @acongm-peng/config build && playwright test --ui",
+    "test:e2e:live": "pnpm --filter @acongm-peng/config build && playwright test --config=playwright.live.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"

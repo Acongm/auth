@@ -1,7 +1,6 @@
 {
-  "name": "@acongm/auth-client",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@acongm-peng/auth-client",
+  "version": "0.3.0",
   "description": "Supabase SSO client for portal / chat (source: Acongm/auth)",
   "type": "module",
   "sideEffects": false,
@@ -21,7 +20,9 @@
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "types:check": "tsc --noEmit"
   },
@@ -30,7 +31,8 @@
     "react": "^19.0.0"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.6.1"
+    "@supabase/ssr": "^0.6.1",
+    "@base-ui/react": "1.6.0"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.1",
@@ -38,5 +40,13 @@
     "@types/react": "^19.1.9",
     "react": "^19.2.0",
     "typescript": "^5.9.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Acongm/auth.git",
+    "directory": "packages/auth-client"
   }
 }

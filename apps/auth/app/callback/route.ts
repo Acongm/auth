@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { CookieOptions } from "@supabase/ssr";
-import { createServerClient } from "@acongm/auth-client/server";
+import { createServerClient } from "@acongm-peng/auth-client/server";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import {
   getAllowedReturnHosts,
