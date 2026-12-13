@@ -99,8 +99,12 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
       });
       expect(signup.ok()).toBeTruthy();
     }
-    const account = baseURL + '/account';
-    await page.goto('/login?return_to=' + encodeURIComponent(account));
+    const account = baseURL + '/account#settings';
+    await page.goto(account);
+    await page.getByRole('button', { name: '登录或注册' }).click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/login' && url.searchParams.get('return_to') === account,
+    );
     await page.getByLabel('邮箱').fill(email);
     await page.getByLabel('密码').fill(password);
     await page.getByRole('button', { name: '邮箱登录' }).click();

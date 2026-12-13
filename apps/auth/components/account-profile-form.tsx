@@ -48,7 +48,7 @@ export function AccountProfileForm() {
         </div>
         <Button
           onClick={() => {
-            window.location.href = getOAuthLoginUrl({ returnTo: '/account' });
+            window.location.href = getOAuthLoginUrl({ returnTo: window.location.href });
           }}
         >
           登录或注册
