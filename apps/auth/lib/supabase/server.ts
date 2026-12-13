@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import type { CookieOptions } from "@supabase/ssr";
-import { createServerClient } from "@acongm/auth-client/server";
-import { loadSiteConfig } from "@acongm/config";
+import { createServerClient } from "@acongm-peng/auth-client/server";
+import { loadSiteConfig } from "@acongm-peng/config";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { DEFAULT_ALLOWED_RETURN_HOSTS } from "@/lib/return-to";
 

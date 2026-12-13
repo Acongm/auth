@@ -25,9 +25,11 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: UI registry drift
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm ui:drift
 
       - name: Typecheck

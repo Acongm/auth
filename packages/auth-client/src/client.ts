@@ -44,25 +44,10 @@ function currentHostname(): string | undefined {
 }
 
 async function fetchAuthPublicConfig(): Promise<AuthPublicConfig | null> {
-  const urls = [
-    '/api/auth/public-config',
-    'https://auth.acongm.com/api/auth/public-config',
-    'https://api.acongm.com/api/auth/public-config',
-  ];
-  for (const url of urls) {
-    try {
-      const response = await fetch(url, { cache: 'force-cache' });
-      if (!response.ok) continue;
-      const parsed = readPublicConfigBody(await response.json());
-      if (parsed) {
-        runtimePublicConfig = parsed;
-        return parsed;
-      }
-    } catch {
-      // try the next source
-    }
-  }
-  return null;
+  const response = await fetch('/api/auth/public-config', { cache: 'force-cache' });
+  if (!response.ok) return null;
+  runtimePublicConfig = readPublicConfigBody(await response.json());
+  return runtimePublicConfig;
 }
 
 /**
@@ -82,7 +67,7 @@ export async function loadAuthPublicConfig(): Promise<AuthPublicConfig | null> {
   }
 
   if (publicConfigPromise) return publicConfigPromise;
-  publicConfigPromise = fetchAuthPublicConfig();
+  publicConfigPromise = fetchAuthPublicConfig().finally(() => { publicConfigPromise = null; });
   return publicConfigPromise;
 }
 

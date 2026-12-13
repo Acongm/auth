@@ -7,9 +7,10 @@ import {
   updateUserProfile,
   updateUserSettings,
   useSession,
+  type Session,
   type UserMe,
   type UserSettingsView,
-} from '@acongm/auth-client';
+} from '@acongm-peng/auth-client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,7 +33,35 @@ function chatSettingsOf(settings: UserSettingsView) {
 
 export function AccountProfileForm() {
   const { session, loading } = useSession();
-  const accessToken = session?.access_token ?? null;
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">正在读取账号状态…</p>;
+  }
+
+  if (!session || session.user.is_anonymous) {
+    return (
+      <Card className="space-y-4 p-6">
+        <div>
+          <h2 className="text-lg font-semibold">当前是访客身份</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            访客也有稳定的 Supabase 身份，但 Account Profile 只在永久账号下编辑。
+          </p>
+        </div>
+        <Button
+          onClick={() => {
+            window.location.href = getOAuthLoginUrl({ returnTo: '/account' });
+          }}
+        >
+          登录或注册
+        </Button>
+      </Card>
+    );
+  }
+
+  return <ProfileEditor key={session.user.id} session={session} />;
+}
+
+function ProfileEditor({ session }: { session: Session }) {
+  const accessToken = session.access_token;
   const [me, setMe] = useState<UserMe | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -47,7 +76,7 @@ export function AccountProfileForm() {
 
   useEffect(() => {
     let cancelled = false;
-    setMe(null);
+    if (me) return;
     setError(null);
     if (!accessToken) return;
 
@@ -74,7 +103,7 @@ export function AccountProfileForm() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken]);
+  }, [accessToken, me]);
 
   const identity = useMemo(() => {
     const userInfo = me?.userInfo;
@@ -89,7 +118,7 @@ export function AccountProfileForm() {
   }, [me, session]);
 
   async function saveProfile() {
-    if (!accessToken) return;
+    if (!me || busy || !accessToken) return;
     setBusy(true);
     setSaved(false);
     setError(null);
@@ -109,14 +138,14 @@ export function AccountProfileForm() {
         );
       }
 
-      const result = await updateUserProfile(
-        {
-          displayName: displayName.trim() || null,
-          avatarUrl: avatarUrl.trim() || null,
-          preferences,
-        },
-        { accessToken },
-      );
+      const patch = {
+        ...(displayName.trim() === (me.profile?.displayName ?? '') ? {} : { displayName: displayName.trim() || null }),
+        ...(avatarUrl.trim() === (me.profile?.avatarUrl ?? '') ? {} : { avatarUrl: avatarUrl.trim() || null }),
+        ...(JSON.stringify(preferences) === JSON.stringify(me.profile?.preferences ?? {}) ? {} : { preferences }),
+      };
+      if (!Object.keys(patch).length) return;
+      const result = await updateUserProfile(patch, { accessToken });
+      setPreferencesText(JSON.stringify(result.profile?.preferences ?? {}, null, 2));
       setMe((current) =>
         current
           ? {
@@ -135,21 +164,21 @@ export function AccountProfileForm() {
   }
 
   async function saveSettings() {
-    if (!accessToken) return;
+    if (!me || busy || !accessToken) return;
     setBusy(true);
     setSaved(false);
     setError(null);
     try {
       const trimmedModel = defaultModel.trim();
-      const result = await updateUserSettings(
-        {
-          language: language.trim(),
-          theme,
-          ...(trimmedModel ? { defaultModel: trimmedModel } : {}),
-          defaultPrompt: defaultPrompt.trim() ? defaultPrompt.trim() : null,
-        },
-        { accessToken },
-      );
+      const previous = chatSettingsOf(me.settings);
+      const patch = {
+        ...(language.trim() === me.settings.language ? {} : { language: language.trim() }),
+        ...(theme === me.settings.theme ? {} : { theme }),
+        ...(trimmedModel && trimmedModel !== previous.defaultModel ? { defaultModel: trimmedModel } : {}),
+        ...(defaultPrompt.trim() === previous.defaultPrompt ? {} : { defaultPrompt: defaultPrompt.trim() || null }),
+      };
+      if (!Object.keys(patch).length) return;
+      const result = await updateUserSettings(patch, { accessToken });
       setMe((current) =>
         current
           ? {
@@ -172,31 +201,8 @@ export function AccountProfileForm() {
     }
   }
 
-  if (loading) {
-    return <p className="text-sm text-muted-foreground">正在读取账号状态…</p>;
-  }
-
-  if (!session || session.user.is_anonymous) {
-    return (
-      <Card className="space-y-4 p-6">
-        <div>
-          <h2 className="text-lg font-semibold">当前是访客身份</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            访客也有稳定的 Supabase 身份，但 Account Profile 只在永久账号下编辑。
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            window.location.href = getOAuthLoginUrl({ returnTo: '/account' });
-          }}
-        >
-          登录或注册
-        </Button>
-      </Card>
-    );
-  }
-
-  if (!me && !error) {
+  if (!me && error) return <Alert role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (!me) {
     return <p className="text-sm text-muted-foreground">正在加载应用资料…</p>;
   }
 

@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  MOCK_USER_EMAIL,
-  installAuthQualityGateMocks,
-} from './fixtures/mock-quality-gate';
+import { MOCK_USER_EMAIL, installAuthQualityGateMocks } from './fixtures/mock-quality-gate';
 
 test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
   test('login chrome exposes email and OAuth providers', async ({ page }, testInfo) => {
@@ -37,26 +34,34 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
     });
   });
 
-  test('authenticated account can load and save profile plus settings', async ({
-    page,
-  }, testInfo) => {
-    await installAuthQualityGateMocks(page, { kind: 'authenticated' });
-    await page.goto('/account#settings');
-
-    await expect(page.getByText(MOCK_USER_EMAIL)).toBeVisible({ timeout: 30_000 });
-    const displayName = page.getByLabel('Display name');
-    await expect(displayName).toBeVisible();
-    await displayName.fill('Quality Gate Edited');
-    await page.getByRole('button', { name: '保存资料' }).click();
-    await expect(page.getByText('已保存。')).toBeVisible();
-
-    await page.locator('#account-default-prompt').fill('回答尽量简洁。');
-    await page.getByRole('button', { name: '保存偏好' }).click();
-    await expect(page.getByText('已保存。')).toBeVisible();
-    await expect(page.locator('#account-default-prompt')).toHaveValue('回答尽量简洁。');
-    await page.screenshot({
-      path: testInfo.outputPath('auth-account-authenticated.png'),
-      animations: 'disabled',
-    });
+  test('email sign-in establishes a durable session', async ({ page, request, baseURL }) => {
+    await installAuthQualityGateMocks(page, { kind: 'none' });
+    const email = process.env.L5_SUPABASE_URL
+      ? 'login-' + crypto.randomUUID() + '@example.com'
+      : MOCK_USER_EMAIL;
+    const password = 'Test-login-' + crypto.randomUUID();
+    const url = process.env.L5_SUPABASE_URL;
+    if (url) {
+      expect(new URL(url).hostname).toBe('127.0.0.1');
+      const signup = await request.post(url + '/auth/v1/signup', {
+        headers: { apikey: process.env.L5_SUPABASE_KEY! },
+        data: { email, password },
+      });
+      expect(signup.ok()).toBeTruthy();
+    }
+    const account = baseURL + '/account';
+    await page.goto('/login?return_to=' + encodeURIComponent(account));
+    await page.getByLabel('邮箱').fill(email);
+    await page.getByLabel('密码').fill(password);
+    await page.getByRole('button', { name: '邮箱登录' }).click();
+    await expect(page).toHaveURL(account);
+    await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Display name')).toBeVisible();
+    if (url) {
+      await page.goto('/logout?return_to=' + encodeURIComponent(account));
+      await expect(page.getByRole('heading', { name: '当前是访客身份' })).toBeVisible();
+      await expect(page.getByLabel('Display name')).toHaveCount(0);
+    }
   });
 });

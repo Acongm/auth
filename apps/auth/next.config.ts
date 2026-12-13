@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@acongm/auth-client", "@acongm/config"],
+  allowedDevOrigins: ["127.0.0.1"],
+  transpilePackages: ["@acongm-peng/auth-client", "@acongm-peng/config"],
   experimental: {
     externalDir: true,
   },

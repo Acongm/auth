@@ -1,7 +1,6 @@
 {
-  "name": "@acongm/config",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@acongm-peng/config",
+  "version": "0.3.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -21,5 +20,22 @@
   "devDependencies": {
     "@types/node": "^22.13.10",
     "typescript": "^5.8.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Acongm/auth.git",
+    "directory": "packages/config"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "bin/*.mjs"
+  ],
+  "bin": {
+    "acongm-ui": "bin/ui-registry.mjs",
+    "acongm-ui-check": "bin/check-ui-drift.mjs"
   }
 }

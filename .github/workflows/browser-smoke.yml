@@ -1,4 +1,4 @@
-name: Auth browser smoke (#37)
+name: Auth L5 · Supabase login
 
 on:
   pull_request:
@@ -32,5 +32,19 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install chromium --with-deps
 
-      - name: Browser quality gate smoke
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.112.0
+
+      - name: Start disposable Supabase Auth
+        run: |
+          supabase init
+          supabase start -x studio,storage-api,imgproxy,edge-runtime,realtime,logflare,vector,supavisor
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          source "$RUNNER_TEMP/supabase.env"
+          test -n "$ANON_KEY"
+          echo "L5_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "L5_SUPABASE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+
+      - name: Verify sign-in, reload and logout
         run: pnpm test:e2e

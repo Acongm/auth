@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { CookieOptions } from "@supabase/ssr";
-import { createServerClient } from "@acongm/auth-client/server";
+import { createServerClient } from "@acongm-peng/auth-client/server";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 
 export async function middleware(request: NextRequest) {
@@ -20,9 +20,7 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
-    let response = NextResponse.next({
-      request,
-    });
+    const updates: Array<{ name: string; value: string; options: CookieOptions }> = [];
 
     const supabase = createServerClient({
       supabaseUrl: supabaseEnv.supabaseUrl,
@@ -33,13 +31,16 @@ export async function middleware(request: NextRequest) {
         },
         set(name: string, value: string, options: CookieOptions) {
           request.cookies.set(name, value);
-          response = NextResponse.next({ request });
-          response.cookies.set(name, value, options);
+          updates.push({ name, value, options });
         },
       },
     });
 
     await supabase.auth.getUser();
+    const response = NextResponse.next({ request });
+    for (const { name, value, options } of updates) {
+      response.cookies.set(name, value, options);
+    }
     return response;
   } catch {
     return NextResponse.next({ request });

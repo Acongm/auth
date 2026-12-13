@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadSiteConfig } from "@acongm/config";
+import { loadSiteConfig } from "@acongm-peng/config";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export async function GET() {

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 
@@ -16,25 +17,25 @@ function itemAddress(ref) {
 let args;
 switch (action) {
   case "list":
-    args = ["dlx", "shadcn@latest", "list", `${registry}#${candidateRef}`];
+    args = ["dlx", "shadcn@4.24.1", "list", `${registry}#${candidateRef}`];
     break;
   case "view":
-    args = ["dlx", "shadcn@latest", "view", itemAddress(installRef)];
+    args = ["dlx", "shadcn@4.24.1", "view", itemAddress(installRef)];
     break;
   case "add":
     if (!workspace) throw new Error(".acongm-ui.json must declare workspace for ui:add");
-    args = ["dlx", "shadcn@latest", "add", itemAddress(installRef), "-c", workspace, "--yes"];
+    args = ["dlx", "shadcn@4.24.1", "add", itemAddress(installRef), "-c", workspace, "--yes"];
     break;
   case "sync":
     if (!workspace) throw new Error(".acongm-ui.json must declare workspace for ui:sync");
-    args = ["dlx", "shadcn@latest", "add", itemAddress(installRef), "-c", workspace, "--yes", "--overwrite"];
+    args = ["dlx", "shadcn@4.24.1", "add", itemAddress(installRef), "-c", workspace, "--yes", "--overwrite"];
     break;
   case "diff":
     if (!workspace) throw new Error(".acongm-ui.json must declare workspace for ui:diff");
-    args = ["dlx", "shadcn@latest", "add", itemAddress(candidateRef), "-c", workspace, "--dry-run", "--diff"];
+    args = ["dlx", "shadcn@4.24.1", "add", itemAddress(candidateRef), "-c", workspace, "--dry-run", "--diff"];
     break;
   default:
-    console.error("Usage: node scripts/ui-registry.mjs <list|view|add|sync|diff> [item]");
+    console.error("Usage: acongm-ui <list|view|add|sync|diff> [item]");
     process.exit(2);
 }
 

@@ -1,5 +1,5 @@
 # Platform v2 site configuration
-# Shared schema with API node-vercel-starter and @acongm/config.
+# Shared schema with API node-vercel-starter and @acongm-peng/config.
 
 domains:
   portal: https://www.acongm.com
