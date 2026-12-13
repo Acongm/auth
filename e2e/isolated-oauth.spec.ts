@@ -52,31 +52,62 @@ test('isolated OAuth upgrade retains the guest ID and sign-in switches accounts'
     const current = await (await page.request.get('/api/session')).json();
     expect(current.isAnonymous).toBe(true);
     expect(current.user.id).toBe(session.user.id);
-    return session.user.id;
+    return current;
   }
 
   try {
+    const api = 'http://127.0.0.1:3101/api';
+    const bearer = (token: string) => ({ authorization: 'Bearer ' + token });
     const guest = await enterAsGuest();
+    const guestHeaders = bearer(guest.accessToken);
+    const skill = { id: 'review', name: 'review', content: 'check changes', enabled: true };
+    const saved = await request.patch(api + '/user/settings', {
+      headers: guestHeaders, data: { skills: [skill] },
+    });
+    expect(saved.status()).toBe(200);
+    const created = await request.post(api + '/chats', {
+      headers: guestHeaders, data: { title: 'Owned by guest' },
+    });
+    expect(created.status()).toBe(201);
+    const chat = await created.json();
+    expect(chat.user_id).toBe(guest.user.id);
+    const thread = api + '/chats/' + chat.id;
+    const verifyOwnership = async (token: string) => {
+      const headers = bearer(token);
+      const me = await request.get(api + '/user/me', { headers });
+      expect(me.status()).toBe(200);
+      expect(await me.json()).toMatchObject({
+        id: guest.user.id, tier: 'user', settings: { chat: { skills: [skill] } },
+      });
+      const restored = await request.get(thread, { headers });
+      expect(restored.status()).toBe(200);
+      expect((await restored.json()).chat.id).toBe(chat.id);
+    };
+
     await page.goto('/login?provider=github&mode=signup&return_to=' + destination);
     await page.waitForURL(account);
     await expect(page).toHaveURL(account);
     await page.reload();
     const linked = await (await page.request.get('/api/session')).json();
-    expect(linked.user.id).toBe(guest);
+    expect(linked.user.id).toBe(guest.user.id);
     expect(linked.isAnonymous).toBe(false);
     expect(linked.user.email).toBe(email);
+    await verifyOwnership(linked.accessToken);
     await page.goto('/logout?return_to=' + destination);
     await expect(page.getByRole('heading', { name: '当前是访客身份' })).toBeVisible();
     expect((await (await page.request.get('/api/session')).json()).authenticated).toBe(false);
 
     const second = await enterAsGuest();
-    expect(second).not.toBe(guest);
+    expect(second.user.id).not.toBe(guest.user.id);
+    const other = await request.get(thread, { headers: bearer(second.accessToken) });
+    expect(other.status()).toBe(404);
     await page.goto('/login?provider=github&mode=signin&return_to=' + destination);
     await page.waitForURL(account);
     await expect(page).toHaveURL(account);
     const login = await (await page.request.get('/api/session')).json();
-    expect(login.user.id).toBe(guest);
+    expect(login.user.id).toBe(guest.user.id);
     expect(login.authenticated).toBe(true);
+    await verifyOwnership(login.accessToken);
   } finally {
     provider.closeAllConnections();
     provider.close();

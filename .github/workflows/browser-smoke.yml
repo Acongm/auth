@@ -36,14 +36,26 @@ jobs:
         with:
           version: 2.112.0
 
-      - name: Start disposable Supabase Auth
+      - name: Check out the verified Nest API and migrations
+        uses: actions/checkout@v7
+        with:
+          repository: Acongm/node-vercel-starter
+          ref: 2603476424dc40436404a649b1a19f941b92e230
+          path: .l5-api
+          persist-credentials: false
+
+      - name: Start disposable Supabase Auth, PostgREST and Nest
+        working-directory: .l5-api
+        env:
+          PORT: '3101'
+          DATA_MODE: memory
+          FILE_MODE: memory
+          AUTH_MODE: none
+          AI_PROVIDER: mock
         run: |
-          supabase init
-          sed -i \
-            -e 's/^enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' \
-            -e 's/^enable_manual_linking = false/enable_manual_linking = true/' \
-            -e 's|^additional_redirect_urls = .*|additional_redirect_urls = ["http://127.0.0.1:3100/callback"]|' \
-            supabase/config.toml
+          npm ci
+          npm run build
+          sed -i 's|^additional_redirect_urls = .*|additional_redirect_urls = ["http://127.0.0.1:3100/callback"]|' supabase/config.toml
           # Only the disposable Auth container contacts the provider fixture.
           gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
           test -n "$gateway"
@@ -59,7 +71,11 @@ jobs:
           supabase start -x studio,storage-api,imgproxy,edge-runtime,realtime,logflare,vector,supavisor
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           source "$RUNNER_TEMP/supabase.env"
-          test -n "$ANON_KEY"
+          test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
+          SUPABASE_URL="$API_URL" SUPABASE_PUBLISHABLE_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+            node dist/src/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:3101/api/user/me)
+          test "$status" = 401
           echo "L5_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "L5_SUPABASE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
 
