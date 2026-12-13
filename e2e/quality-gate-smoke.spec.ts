@@ -100,7 +100,12 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
       expect(signup.ok()).toBeTruthy();
     }
     const account = baseURL + '/account#settings';
+    const sessionRequest = page.waitForResponse('**/api/auth/session');
     await page.goto(account);
+    const sessionResponse = await sessionRequest;
+    expect(sessionResponse.status()).toBe(200);
+    expect(sessionResponse.headers()['cache-control']).toContain('no-store');
+    expect(await sessionResponse.json()).toMatchObject({ authenticated: false });
     await page.getByRole('button', { name: '登录或注册' }).click();
     await expect(page).toHaveURL(
       (url) => url.pathname === '/login' && url.searchParams.get('return_to') === account,
