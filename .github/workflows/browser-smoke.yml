@@ -39,6 +39,23 @@ jobs:
       - name: Start disposable Supabase Auth
         run: |
           supabase init
+          sed -i \
+            -e 's/^enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' \
+            -e 's/^enable_manual_linking = false/enable_manual_linking = true/' \
+            -e 's|^additional_redirect_urls = .*|additional_redirect_urls = ["http://127.0.0.1:3100/callback"]|' \
+            supabase/config.toml
+          # Only the disposable Auth container contacts the provider fixture.
+          gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          test -n "$gateway"
+          echo "L5_PROVIDER_HOST=$gateway" >> "$GITHUB_ENV"
+          cat >> supabase/config.toml <<EOF
+
+          [auth.external.github]
+          enabled = true
+          client_id = "isolated-test"
+          secret = "isolated-test"
+          url = "http://$gateway:3198"
+          EOF
           supabase start -x studio,storage-api,imgproxy,edge-runtime,realtime,logflare,vector,supavisor
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           source "$RUNNER_TEMP/supabase.env"
