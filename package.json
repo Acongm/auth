@@ -18,8 +18,7 @@
     "ui:diff:forms": "acongm-ui diff form-ui",
     "ui:drift": "acongm-ui-check",
     "test:e2e": "pnpm --filter @acongm-peng/config build && playwright test",
-    "test:e2e:ui": "pnpm --filter @acongm-peng/config build && playwright test --ui",
-    "test:e2e:live": "pnpm --filter @acongm-peng/config build && playwright test --config=playwright.live.config.ts"
+    "test:e2e:ui": "pnpm --filter @acongm-peng/config build && playwright test --ui"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
