@@ -3,7 +3,7 @@ import { getSupabasePublicEnv } from '../../../../lib/supabase/env';
 
 const UPSTREAM =
   process.env.AUTH_PUBLIC_CONFIG_URL?.trim() ||
-  'https://api.acongm.com/api/auth/public-config';
+  (process.env.VERCEL_ENV === 'production' ? 'https://api.acongm.com/api/auth/public-config' : '');
 
 function jsonConfig(
   supabaseUrl: string | null,
@@ -29,6 +29,7 @@ export async function GET() {
     });
   }
 
+  if (!UPSTREAM) return jsonConfig(null, null);
   try {
     const upstream = await fetch(UPSTREAM, { cache: 'no-store' });
     const body = await upstream.text();

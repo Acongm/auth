@@ -13,7 +13,9 @@ export function isLocalHostname(hostname: string): boolean {
 export function isAllowedReturnTo(url: string, allowedHosts: string[]): boolean {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    if (parsed.username || parsed.password) return false;
+    const local = isLocalHostname(parsed.hostname);
+    if (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:")) {
       return false;
     }
 

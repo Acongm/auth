@@ -161,7 +161,7 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
 
   await page.context().addCookies([
     {
-      name: 'sb-mock-supabase-auth-token',
+      name: 'sb-' + new URL(process.env.L5_SUPABASE_URL || MOCK_SUPABASE_URL).hostname.split('.')[0] + '-auth-token',
       value: JSON.stringify(session),
       domain: '127.0.0.1',
       path: '/',

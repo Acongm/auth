@@ -4,7 +4,7 @@ import { createAuthServerClient } from "@/lib/supabase/server";
 
 const API_SESSION =
   process.env.AUTH_SESSION_URL?.trim() ||
-  "https://api.acongm.com/api/auth/session";
+  (process.env.VERCEL_ENV === "production" ? "https://api.acongm.com/api/auth/session" : "");
 
 function metadataString(
   metadata: Record<string, unknown> | undefined,
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     data: { session },
   } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
 
-  if (session?.access_token) {
+  if (API_SESSION && session?.access_token) {
     try {
       const upstream = await fetch(API_SESSION, {
         cache: "no-store",

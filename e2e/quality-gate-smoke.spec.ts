@@ -34,6 +34,56 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
     });
   });
 
+  test('guest registration links the session, conflict waits for explicit sign-in', async ({ page, baseURL }) => {
+    await installAuthQualityGateMocks(page, { kind: 'anonymous' });
+    const linked: string[] = [];
+    const logins: string[] = [];
+    await page.route('**/auth/v1/authorize?**', async (route) => {
+      logins.push(route.request().url());
+      await route.fulfill({ status: 200, body: 'OAuth authorization' });
+    });
+    await page.route('**/auth/v1/user/identities/authorize?**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+      expect(request.headers().authorization).toMatch(/^Bearer /);
+      linked.push(request.url());
+      await route.fulfill({
+        json: { url: baseURL + '/callback?error_code=identity_already_exists' },
+      });
+    });
+    const destination = 'https://chat.acongm.com/c/demo';
+    await page.goto('/login?provider=github&return_to=' + encodeURIComponent(destination));
+    await expect(page.getByText(/该第三方身份已经属于另一个账号/)).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('return_to')).toBe(destination);
+    expect(linked).toHaveLength(1);
+    expect(logins).toHaveLength(0);
+    await page.getByRole('button', { name: '使用 GitHub 登录' }).click();
+    await expect(page.getByText('OAuth authorization')).toBeVisible();
+    expect(logins).toHaveLength(1);
+    expect(linked).toHaveLength(1);
+  });
+
+  test('preview isolates unconfigured user proxy and filters callback destinations', async ({ request }) => {
+    expect((await request.get('/api/user/me')).status()).toBe(503);
+    for (const [target, allowed] of [
+      ['https://www.acongm.com/docs?q=test', true],
+      ['https://chat.acongm.com/', true],
+      ['https://example.org', false],
+      ['http://chat.acongm.com/', false],
+    ] as const) {
+      const response = await request.get('/callback', {
+        params: { error: 'access_denied', return_to: target },
+        maxRedirects: 0,
+      });
+      const login = new URL(response.headers().location);
+      expect(login.pathname).toBe('/login');
+      expect(login.searchParams.get('error_code')).toBe('oauth_callback_failed');
+      const returned = login.searchParams.get('return_to');
+      if (allowed) expect(returned).toBe(target);
+      else expect(returned).not.toBe(target);
+    }
+  });
+
   test('email sign-in establishes a durable session', async ({ page, request, baseURL }) => {
     await installAuthQualityGateMocks(page, { kind: 'none' });
     const email = process.env.L5_SUPABASE_URL

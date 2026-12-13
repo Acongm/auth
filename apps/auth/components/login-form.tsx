@@ -7,6 +7,7 @@ import {
   isAnonymousSession,
   signInWithPassword,
   signUpWithPassword,
+  resolveOAuthLoginMode,
   startOAuthFlow,
 } from "@acongm-peng/auth-client";
 import { AuthShell, SocialSignInButton } from "@/components/auth-shell";
@@ -16,17 +17,10 @@ import { Card } from "@/components/ui/card";
 import { Field, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
-  hasIdentityConflictSession,
   isIdentityAlreadyLinked,
-  markIdentityConflictSession,
   messageForOAuthRedirectError,
   nextLoginUrlAfterOAuthError,
-  readOAuthProviderFromLocation,
   readOAuthRedirectError,
-  readPendingOAuthProvider,
-  rememberPendingOAuthProvider,
-  resolveInitialLoginMode,
-  shouldDefaultAnonymousToSignup,
   shouldUpgradeAuthHostToHttps,
 } from "@/lib/oauth-redirect-error";
 import {
@@ -150,12 +144,9 @@ export function LoginForm() {
   const returnTo = safeReturnTo(searchParams.get("return_to"));
   const requestedProvider = searchParams.get("provider");
 
-  const [mode, setMode] = useState<AuthMode>(() => {
-    if (typeof window === "undefined") {
-      return searchParams.get("mode") === "signup" ? "signup" : "signin";
-    }
-    return resolveInitialLoginMode(window.location);
-  });
+  const [mode, setMode] = useState<AuthMode>(
+    searchParams.get("mode") === "signup" ? "signup" : "signin",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<BusyKind>(null);
@@ -164,13 +155,7 @@ export function LoginForm() {
   const [sessionKind, setSessionKind] = useState<
     "unknown" | "none" | "guest" | "signed-in"
   >("unknown");
-  const identityConflictRef = useRef(
-    typeof window !== "undefined" &&
-      (hasIdentityConflictSession() ||
-        isIdentityAlreadyLinked(readOAuthRedirectError(window.location))),
-  );
   const autoOauthStartedRef = useRef(false);
-  const signInRetryStartedRef = useRef(false);
 
   const callbackUrl = useMemo(() => resolveOAuthCallbackUrl(), []);
 
@@ -178,7 +163,6 @@ export function LoginForm() {
     provider: "github" | "google",
     intent: "sign-up" | "sign-in",
   ) {
-    rememberPendingOAuthProvider(provider);
     persistReturnTo(returnTo);
     const client = createBrowserClient();
     await startOAuthFlow(client, {
@@ -206,59 +190,37 @@ export function LoginForm() {
 
     const identityLinked = isIdentityAlreadyLinked(redirectError);
     setError(messageForOAuthRedirectError(redirectError));
-    if (identityLinked) {
-      identityConflictRef.current = true;
-      markIdentityConflictSession();
-      setMode("signin");
-    }
-
-    const provider =
-      readOAuthProviderFromLocation(window.location) ||
-      readPendingOAuthProvider();
+    autoOauthStartedRef.current = true;
+    if (identityLinked) setMode("signin");
     window.history.replaceState(
       null,
       "",
       nextLoginUrlAfterOAuthError(window.location.href, identityLinked),
     );
-
-    if (!identityLinked || !provider || signInRetryStartedRef.current) {
-      return;
-    }
-
-    signInRetryStartedRef.current = true;
-    setBusy(provider);
-    setInfo("正在切换到已有账号登录…");
-    void runOAuth(provider, "sign-in").catch((cause) => {
-      setError(formatAuthError(cause));
-      setBusy(null);
-    });
-  }, [callbackUrl, returnTo]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    try {
-      const client = createBrowserClient();
-      void client.auth.getSession().then(({ data: { session } }) => {
+    const readSession = async () => {
+      try {
+        const client = createBrowserClient();
+        const { data: { session }, error } = await client.auth.getSession();
         if (cancelled) return;
-        if (!session) {
-          setSessionKind("none");
-          return;
-        }
-
+        if (error) throw error;
         const guest = isAnonymousSession(session);
-        setSessionKind(guest ? "guest" : "signed-in");
-        if (
-          shouldDefaultAnonymousToSignup(window.location.search, {
-            guest,
-            identityConflict: identityConflictRef.current,
-          })
-        ) {
-          setMode("signup");
+        if (!new URLSearchParams(window.location.search).has("mode")) {
+          setMode(resolveOAuthLoginMode(session));
         }
-      });
-    } catch {
-      setSessionKind("none");
-    }
+        if (!session) setSessionKind("none");
+        else setSessionKind(guest ? "guest" : "signed-in");
+      } catch (cause) {
+        if (cancelled) return;
+        autoOauthStartedRef.current = true;
+        setError(formatAuthError(cause));
+        setSessionKind("none");
+      }
+    };
+    void readSession();
 
     return () => {
       cancelled = true;
@@ -285,13 +247,7 @@ export function LoginForm() {
     if (requestedProvider !== "github" && requestedProvider !== "google") {
       return;
     }
-    if (
-      autoOauthStartedRef.current ||
-      identityConflictRef.current ||
-      signInRetryStartedRef.current
-    ) {
-      return;
-    }
+    if (sessionKind === "unknown" || autoOauthStartedRef.current) return;
     autoOauthStartedRef.current = true;
 
     let cancelled = false;
@@ -313,7 +269,7 @@ export function LoginForm() {
     return () => {
       cancelled = true;
     };
-  }, [requestedProvider, callbackUrl, returnTo, mode]);
+  }, [requestedProvider, callbackUrl, returnTo, mode, sessionKind]);
 
   async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -365,7 +321,7 @@ export function LoginForm() {
     }
   }
 
-  const loading = busy !== null;
+  const loading = busy !== null || sessionKind === "unknown";
 
   return (
     <AuthShell
