@@ -31,6 +31,11 @@
   },
   "files": [
     "dist/*.js",
-    "dist/*.d.ts"
-  ]
+    "dist/*.d.ts",
+    "bin/*.mjs"
+  ],
+  "bin": {
+    "acongm-ui": "bin/ui-registry.mjs",
+    "acongm-ui-check": "bin/check-ui-drift.mjs"
+  }
 }

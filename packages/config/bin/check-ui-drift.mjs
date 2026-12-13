@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,9 @@ function gitBlobSha(buffer) {
 
 async function loadRegistryTree(treeRef) {
   const url = `https://api.github.com/repos/${registry}/git/trees/${encodeURIComponent(treeRef)}?recursive=1`;
-  const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'acongm-ui-drift-check' } });
+  const headers = new Headers({ Accept: 'application/vnd.github+json' });
+  if (process.env.GITHUB_TOKEN) headers.set('Authorization', 'Bearer ' + process.env.GITHUB_TOKEN);
+  const response = await fetch(url, { headers });
   if (!response.ok) throw new Error(`failed to read ${registry}#${treeRef}: ${response.status} ${response.statusText}`);
   const payload = await response.json();
   if (payload.truncated) throw new Error(`${registry}#${treeRef} tree response was truncated`);

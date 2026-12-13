@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 
@@ -34,7 +35,7 @@ switch (action) {
     args = ["dlx", "shadcn@4.24.1", "add", itemAddress(candidateRef), "-c", workspace, "--dry-run", "--diff"];
     break;
   default:
-    console.error("Usage: node scripts/ui-registry.mjs <list|view|add|sync|diff> [item]");
+    console.error("Usage: acongm-ui <list|view|add|sync|diff> [item]");
     process.exit(2);
 }
 
