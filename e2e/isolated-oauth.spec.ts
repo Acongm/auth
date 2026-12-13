@@ -49,12 +49,16 @@ test('isolated OAuth upgrade retains the guest ID and sign-in switches accounts'
       name: 'sb-127-auth-token', url: baseURL,
       value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'),
     }]);
+    const current = await (await page.request.get('/api/session')).json();
+    expect(current.isAnonymous).toBe(true);
+    expect(current.user.id).toBe(session.user.id);
     return session.user.id;
   }
 
   try {
     const guest = await enterAsGuest();
     await page.goto('/login?provider=github&mode=signup&return_to=' + destination);
+    await page.waitForURL(account);
     await expect(page).toHaveURL(account);
     await page.reload();
     const linked = await (await page.request.get('/api/session')).json();
@@ -62,11 +66,13 @@ test('isolated OAuth upgrade retains the guest ID and sign-in switches accounts'
     expect(linked.isAnonymous).toBe(false);
     expect(linked.user.email).toBe(email);
     await page.goto('/logout?return_to=' + destination);
+    await expect(page.getByRole('heading', { name: '当前是访客身份' })).toBeVisible();
     expect((await (await page.request.get('/api/session')).json()).authenticated).toBe(false);
 
     const second = await enterAsGuest();
     expect(second).not.toBe(guest);
     await page.goto('/login?provider=github&mode=signin&return_to=' + destination);
+    await page.waitForURL(account);
     await expect(page).toHaveURL(account);
     const login = await (await page.request.get('/api/session')).json();
     expect(login.user.id).toBe(guest);
