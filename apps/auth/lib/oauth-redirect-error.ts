@@ -4,76 +4,10 @@ export type OAuthRedirectError = {
   description: string | null;
 };
 
-export type OAuthProvider = 'google' | 'github';
-export type AuthMode = 'signin' | 'signup';
-
-export const IDENTITY_CONFLICT_SESSION_KEY = 'acongm.identity-conflict';
-export const PENDING_OAUTH_PROVIDER_KEY = 'acongm.pending-oauth-provider';
-
 type LocationLike = {
   hash?: string;
   search?: string;
 };
-
-function searchParamsFrom(search: string | undefined): URLSearchParams {
-  if (!search) return new URLSearchParams();
-  const value = search.startsWith('?') ? search.slice(1) : search;
-  return new URLSearchParams(value);
-}
-
-export function resolveLoginModeFromSearch(search: string | undefined): AuthMode {
-  return searchParamsFrom(search).get('mode') === 'signup' ? 'signup' : 'signin';
-}
-
-export function parseOAuthProvider(value: string | null | undefined): OAuthProvider | null {
-  return value === 'google' || value === 'github' ? value : null;
-}
-
-export function readOAuthProviderFromLocation(location: LocationLike): OAuthProvider | null {
-  const search = searchParamsFrom(location.search);
-  return (
-    parseOAuthProvider(search.get('provider')) ||
-    parseOAuthProvider(searchParamsFrom(location.hash?.replace(/^#/, '')).get('provider'))
-  );
-}
-
-export function rememberPendingOAuthProvider(provider: OAuthProvider) {
-  if (typeof sessionStorage === 'undefined') return;
-  sessionStorage.setItem(PENDING_OAUTH_PROVIDER_KEY, provider);
-}
-
-export function readPendingOAuthProvider(): OAuthProvider | null {
-  if (typeof sessionStorage === 'undefined') return null;
-  return parseOAuthProvider(sessionStorage.getItem(PENDING_OAUTH_PROVIDER_KEY));
-}
-
-export function clearPendingOAuthProvider() {
-  if (typeof sessionStorage === 'undefined') return;
-  sessionStorage.removeItem(PENDING_OAUTH_PROVIDER_KEY);
-}
-
-export function markIdentityConflictSession() {
-  if (typeof sessionStorage === 'undefined') return;
-  sessionStorage.setItem(IDENTITY_CONFLICT_SESSION_KEY, '1');
-}
-
-export function hasIdentityConflictSession(): boolean {
-  if (typeof sessionStorage === 'undefined') return false;
-  return sessionStorage.getItem(IDENTITY_CONFLICT_SESSION_KEY) === '1';
-}
-
-export function clearIdentityConflictSession() {
-  if (typeof sessionStorage === 'undefined') return;
-  sessionStorage.removeItem(IDENTITY_CONFLICT_SESSION_KEY);
-}
-
-export function resolveInitialLoginMode(location: LocationLike): AuthMode {
-  const redirectError = readOAuthRedirectError(location);
-  if (isIdentityAlreadyLinked(redirectError) || hasIdentityConflictSession()) {
-    return 'signin';
-  }
-  return resolveLoginModeFromSearch(location.search);
-}
 
 function queryFrom(value: string | undefined, prefix: '#' | '?'): string {
   if (!value) return '';
@@ -141,12 +75,4 @@ export function nextLoginUrlAfterOAuthError(href: string, identityLinked: boolea
     url.searchParams.delete('provider');
   }
   return `${url.pathname}${url.search}`;
-}
-
-export function shouldDefaultAnonymousToSignup(
-  locationSearch: string | undefined,
-  options?: { identityConflict?: boolean; guest?: boolean },
-): boolean {
-  if (!options?.guest || options.identityConflict) return false;
-  return resolveLoginModeFromSearch(locationSearch) !== 'signin';
 }

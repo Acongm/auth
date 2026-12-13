@@ -28,7 +28,9 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.L5_SUPABASE_KEY || MOCK_ANON_KEY,
       NEXT_PUBLIC_AUTH_URL: 'http://127.0.0.1:3100',
       NEXT_PUBLIC_AUTH_LOCAL: '1',
-      USER_API_UPSTREAM_URL: 'http://127.0.0.1:3100/api/user',
+      USER_API_UPSTREAM_URL: '',
+      AUTH_SESSION_URL: '',
+      VERCEL_ENV: 'preview',
     },
   },
 });

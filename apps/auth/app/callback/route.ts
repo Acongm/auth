@@ -32,8 +32,20 @@ export async function GET(request: NextRequest) {
     getAllowedReturnHosts(),
   );
 
+  function loginRedirect(error?: string) {
+    const loginUrl = new URL("/login", request.url);
+    if (error) loginUrl.searchParams.set("error_code", error);
+    if (returnTo) loginUrl.searchParams.set("return_to", destination);
+    return NextResponse.redirect(loginUrl);
+  }
+
   if (!code) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const params = requestUrl.searchParams;
+    if (params.get("error_code") === "identity_already_exists") {
+      return loginRedirect("identity_already_exists");
+    }
+    const failed = params.has("error") || params.has("error_code");
+    return loginRedirect(failed ? "oauth_callback_failed" : undefined);
   }
 
   const supabaseEnv = getSupabasePublicEnv();
@@ -65,14 +77,7 @@ export async function GET(request: NextRequest) {
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
-  if (error) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("error", "oauth_callback_failed");
-    if (returnTo) {
-      loginUrl.searchParams.set("return_to", returnTo);
-    }
-    return NextResponse.redirect(loginUrl);
-  }
+  if (error) return loginRedirect("oauth_callback_failed");
 
   return response;
 }
