@@ -10,17 +10,27 @@ test('isolated OAuth upgrade retains the guest ID and sign-in switches accounts'
   if (!url || !host || !baseURL) throw new Error('Missing local Auth fixture');
   expect(new URL(url).hostname).toBe('127.0.0.1');
 
+  const providerId = Date.now();
+  const email = `linked-${providerId}@example.test`;
   // Only the external provider is simulated. Supabase performs identity linking,
   // PKCE, the code exchange, session issuance and logout.
   const provider = createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
-    switch (req.url?.split('?')[0]) {
+    const endpoint = new URL(req.url || '/', 'http://' + host + ':3198');
+    switch (endpoint.pathname) {
+      case '/login/oauth/authorize': {
+        const callback = new URL('/auth/v1/callback', url);
+        callback.searchParams.set('state', endpoint.searchParams.get('state') || '');
+        callback.searchParams.set('code', crypto.randomUUID());
+        res.writeHead(302, { location: callback.href }).end();
+        return;
+      }
       case '/login/oauth/access_token':
         return res.end(JSON.stringify({ access_token: 'isolated-test', token_type: 'bearer' }));
       case '/api/v3/user':
-        return res.end(JSON.stringify({ id: 42, login: 'local-user', name: 'Test User' }));
+        return res.end(JSON.stringify({ id: providerId, login: 'local-user', name: 'Test User' }));
       case '/api/v3/user/emails':
-        return res.end(JSON.stringify([{ email: 'linked@example.test', verified: true, primary: true }]));
+        return res.end(JSON.stringify([{ email, verified: true, primary: true }]));
       default:
         res.writeHead(404).end();
     }
@@ -43,15 +53,6 @@ test('isolated OAuth upgrade retains the guest ID and sign-in switches accounts'
   }
 
   try {
-    await page.route('**/login/oauth/authorize?**', async (route) => {
-      const authorization = new URL(route.request().url());
-      expect(authorization.origin).toBe('http://' + host + ':3198');
-      const callback = new URL('/auth/v1/callback', url);
-      callback.searchParams.set('state', authorization.searchParams.get('state')!);
-      callback.searchParams.set('code', 'isolated-code');
-      await route.fulfill({ status: 302, headers: { location: callback.href } });
-    });
-
     const guest = await enterAsGuest();
     await page.goto('/login?provider=github&mode=signup&return_to=' + destination);
     await expect(page).toHaveURL(account);
@@ -59,7 +60,7 @@ test('isolated OAuth upgrade retains the guest ID and sign-in switches accounts'
     const linked = await (await page.request.get('/api/session')).json();
     expect(linked.user.id).toBe(guest);
     expect(linked.isAnonymous).toBe(false);
-    expect(linked.user.email).toBe('linked@example.test');
+    expect(linked.user.email).toBe(email);
     await page.goto('/logout?return_to=' + destination);
     expect((await (await page.request.get('/api/session')).json()).authenticated).toBe(false);
 
