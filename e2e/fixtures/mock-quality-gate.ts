@@ -104,9 +104,6 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
     }),
   );
 
-  await page.route('**/api/auth/session', (route) =>
-    json(route, 200, { authenticated: false }),
-  );
   if (!process.env.L5_SUPABASE_URL)
     await page.route('**/auth/v1/**', (route) => {
       const url = route.request().url();
