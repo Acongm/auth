@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   createBrowserClient,
@@ -159,10 +159,10 @@ export function LoginForm() {
 
   const callbackUrl = useMemo(() => resolveOAuthCallbackUrl(), []);
 
-  async function runOAuth(
+  const runOAuth = useCallback(async (
     provider: "github" | "google",
     intent: "sign-up" | "sign-in",
-  ) {
+  ) => {
     persistReturnTo(returnTo);
     const client = createBrowserClient();
     await startOAuthFlow(client, {
@@ -170,7 +170,7 @@ export function LoginForm() {
       redirectTo: callbackUrl,
       intent,
     });
-  }
+  }, [returnTo, callbackUrl]);
 
   useEffect(() => {
     persistReturnTo(returnTo);
@@ -269,7 +269,7 @@ export function LoginForm() {
     return () => {
       cancelled = true;
     };
-  }, [requestedProvider, callbackUrl, returnTo, mode, sessionKind]);
+  }, [requestedProvider, runOAuth, mode, sessionKind]);
 
   async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
