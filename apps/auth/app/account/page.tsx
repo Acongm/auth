@@ -1,12 +1,10 @@
 import { AccountProfileForm } from '@/components/account-profile-form';
-
 import { PlatformBar } from '@/components/platform-bar';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export default function AccountPage() {
   return (
     <>
-    <PlatformBar current="account" actions={<ThemeToggle showLabel={false} />} />
+    <PlatformBar current="account" />
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <div className="mb-8">
         <p className="text-sm font-medium text-primary">Acongm Account</p>

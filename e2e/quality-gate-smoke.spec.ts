@@ -19,6 +19,28 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
     });
   });
 
+  test('the shared theme follows login and account navigation on narrow screens', async ({ page }) => {
+    await installAuthQualityGateMocks(page, { kind: 'none' });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/login');
+    const header = page.getByRole('banner');
+    const theme = header.getByRole('group', { name: '主题' });
+    const dark = theme.getByRole('button', { name: '切换到深色模式' });
+    await expect(page.getByLabel('邮箱')).toBeVisible({ timeout: 30_000 });
+    await dark.click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.goto('/account');
+    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await expect(header.getByRole('combobox', { name: '切换项目，当前账号' })).toBeInViewport();
+    await theme.getByRole('button', { name: '切换到跟随系统' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await theme.getByRole('button', { name: '切换到浅色模式' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  });
+
   test('anonymous account visitors cannot edit profile', async ({ page }, testInfo) => {
     await installAuthQualityGateMocks(page, { kind: 'anonymous' });
     await page.goto('/account');
