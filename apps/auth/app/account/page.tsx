@@ -13,8 +13,14 @@ import { PlatformBar } from '@/components/platform-bar';
  */
 const replace = (path: string) => {
   window.history.replaceState(window.history.state, '', path);
-  if (window.location.hash === '#settings') document.getElementById('settings')?.scrollIntoView();
-  else window.scrollTo(0, 0);
+  if (window.location.hash === '#settings') {
+    const section = document.getElementById('settings');
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView();
+  } else {
+    document.getElementById('account-heading')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
 };
 
 /**

@@ -24,16 +24,39 @@ const THEME_OPTIONS = [
 
 const DEFAULT_PROMPT_MAX_LENGTH = 2000;
 
+type SaveTarget = 'profile' | 'settings';
+type Feedback =
+  | { target: SaveTarget; status: 'saving' | 'saved' }
+  | { target: SaveTarget | 'read'; status: 'error'; message: string };
+
+/**
+ * __CUSTOM__TAG__
+ * @purpose 模型下拉框只回显用户自己的覆盖值，空选项跟随系统。
+ * @reason 生效值可能来自平台默认值，直接回填会把未选择的模型误存为固定偏好。
+ */
 function chatSettingsOf(settings: UserSettingsView) {
+  const chat = settings.overrides?.chat;
+  const model = chat && typeof chat === 'object' && 'defaultModel' in chat ? chat.defaultModel : undefined;
   return {
-    defaultModel: settings.chat?.defaultModel ?? '',
+    defaultModel: typeof model === 'string' ? model : '',
     defaultPrompt: settings.chat?.defaultPrompt ?? '',
   };
 }
 
 /**
  * __CUSTOM__TAG__
- * @purpose 会话失效时通知宿主复查，登录按钮始终在顶层打开。
+ * @purpose 同时提供两个 Flash 标识时只展示一个，已有偏好保留服务端原值。
+ * @reason 兼容旧部署的别名不能导致用户保存其他偏好时改写原有模型。
+ */
+const modelOptions = (models: string[], selected: string) => {
+  if (!models.includes('deepseek-flash') || !models.includes('deepseek-v4-flash')) return models;
+  const duplicate = selected === 'deepseek-v4-flash' ? 'deepseek-flash' : 'deepseek-v4-flash';
+  return models.filter((model) => model !== duplicate);
+};
+
+/**
+ * __CUSTOM__TAG__
+ * @purpose 会话失效或资料更新时通知宿主复查，登录按钮始终在顶层打开。
  * @reason 父站不接收令牌或用户资料，回跳只使用已握手的域名和账号锚点。
  */
 export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }: {
@@ -78,7 +101,7 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }
 
   return (
     <ProfileEditor baseUrl={baseUrl} key={userId} userId={userId} email={session?.user.email}
-      accessToken={accessToken} rejectToken={rejectToken} />
+      accessToken={accessToken} rejectToken={rejectToken} notifySessionChange={notifySessionChange} />
   );
 }
 
@@ -88,7 +111,10 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }
  * @reason 设置表单在资料请求完成后才挂载，浏览器首次导航时还找不到目标。
  */
 const revealSettings = (section: HTMLDivElement | null) => {
-  if (section && window.location.hash === '#settings') section.scrollIntoView();
+  if (section && window.location.hash === '#settings') {
+    section.focus({ preventScroll: true });
+    section.scrollIntoView();
+  }
 };
 
 /**
@@ -99,12 +125,13 @@ const revealSettings = (section: HTMLDivElement | null) => {
 const reconcileField = (submitted: string, confirmed: string) =>
   (current: string) => current === submitted ? confirmed : current;
 
-function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
+function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionChange, baseUrl }: {
   baseUrl?: string;
   userId: string;
   email?: string;
   accessToken: string;
   rejectToken: (token: string) => void;
+  notifySessionChange: () => void;
 }) {
   const [me, setMe] = useState<UserMe | null>(null);
   const [displayName, setDisplayName] = useState('');
@@ -114,9 +141,8 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
   const [theme, setTheme] = useState<UserSettingsView['theme']>('system');
   const [defaultModel, setDefaultModel] = useState('');
   const [defaultPrompt, setDefaultPrompt] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const busy = feedback?.status === 'saving';
   const editVersion = useRef(0);
 
   /**
@@ -124,18 +150,19 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
    * @purpose 只在当前令牌失效时撤下编辑器。
    * @reason 旧请求不能影响续期后的会话，网络失败和无权限仍展示接口错误。
    */
-  const reportFailure = useCallback((cause: unknown, fallback: string) => {
+  const reportFailure = useCallback((target: Feedback['target'], cause: unknown, fallback: string) => {
     if (cause instanceof UserApiError && cause.status === 401) {
+      setFeedback(null);
       rejectToken(accessToken);
       return;
     }
-    setError(cause instanceof Error ? cause.message : fallback);
+    setFeedback({ target, status: 'error', message: cause instanceof Error ? cause.message : fallback });
   }, [accessToken, rejectToken]);
 
   useEffect(() => {
     let cancelled = false;
     if (me) return;
-    setError(null);
+    setFeedback(null);
     if (!accessToken) return;
 
     void getUserMe({ accessToken, baseUrl })
@@ -153,12 +180,13 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
         );
         setLanguage(next.settings.language);
         setTheme(next.settings.theme);
-        setDefaultModel(next.settings.chat?.defaultModel ?? '');
-        setDefaultPrompt(next.settings.chat?.defaultPrompt ?? '');
+        const chat = chatSettingsOf(next.settings);
+        setDefaultModel(chat.defaultModel);
+        setDefaultPrompt(chat.defaultPrompt);
       })
       .catch((cause) => {
         if (!cancelled) {
-          reportFailure(cause, '账号资料加载失败。');
+          reportFailure('read', cause, '账号资料加载失败。');
         }
       });
 
@@ -182,9 +210,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
   async function saveProfile() {
     if (!me || busy || !accessToken) return;
     const submittedVersion = editVersion.current;
-    setBusy(true);
-    setSaved(false);
-    setError(null);
+    setFeedback(null);
     try {
       let preferences: Record<string, unknown>;
       try {
@@ -207,6 +233,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
         ...(JSON.stringify(preferences) === JSON.stringify(me.profile?.preferences ?? {}) ? {} : { preferences }),
       };
       if (!Object.keys(patch).length) return;
+      setFeedback({ target: 'profile', status: 'saving' });
       const result = await updateUserProfile(patch, { accessToken, baseUrl });
       setDisplayName(reconcileField(displayName, result.profile.displayName ?? ''));
       setAvatarUrl(reconcileField(avatarUrl, result.profile.avatarUrl ?? ''));
@@ -220,30 +247,27 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
             }
           : current,
       );
-      setSaved(submittedVersion === editVersion.current);
+      setFeedback(submittedVersion === editVersion.current ? { target: 'profile', status: 'saved' } : null);
+      notifySessionChange();
     } catch (cause) {
-      reportFailure(cause, '账号资料保存失败。');
-    } finally {
-      setBusy(false);
+      reportFailure('profile', cause, '账号资料保存失败。');
     }
   }
 
   async function saveSettings() {
     if (!me || busy || !accessToken) return;
     const submittedVersion = editVersion.current;
-    setBusy(true);
-    setSaved(false);
-    setError(null);
+    setFeedback(null);
     try {
-      const trimmedModel = defaultModel.trim();
       const previous = chatSettingsOf(me.settings);
       const patch = {
         ...(language.trim() === me.settings.language ? {} : { language: language.trim() }),
         ...(theme === me.settings.theme ? {} : { theme }),
-        ...(trimmedModel && trimmedModel !== previous.defaultModel ? { defaultModel: trimmedModel } : {}),
+        ...(defaultModel === previous.defaultModel ? {} : { defaultModel: defaultModel || null }),
         ...(defaultPrompt.trim() === previous.defaultPrompt ? {} : { defaultPrompt: defaultPrompt.trim() || null }),
       };
       if (!Object.keys(patch).length) return;
+      setFeedback({ target: 'settings', status: 'saving' });
       const result = await updateUserSettings(patch, { accessToken, baseUrl });
       setMe((current) =>
         current
@@ -259,23 +283,56 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
       const chat = chatSettingsOf(result.settings);
       setDefaultModel(reconcileField(defaultModel, chat.defaultModel));
       setDefaultPrompt(reconcileField(defaultPrompt, chat.defaultPrompt));
-      setSaved(submittedVersion === editVersion.current);
+      setFeedback(submittedVersion === editVersion.current ? { target: 'settings', status: 'saved' } : null);
     } catch (cause) {
-      reportFailure(cause, '偏好设置保存失败。');
-    } finally {
-      setBusy(false);
+      reportFailure('settings', cause, '偏好设置保存失败。');
     }
   }
 
-  if (!me && error) return <Alert role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (!me && feedback?.status === 'error') {
+    return <Alert role="alert"><AlertDescription>{feedback.message}</AlertDescription></Alert>;
+  }
   if (!me) {
     return <p className="text-sm text-muted-foreground">正在加载应用资料…</p>;
   }
 
+  const models = modelOptions(me.settings.allowedModels ?? [], defaultModel);
+
+  /**
+   * __CUSTOM__TAG__
+   * @purpose 保存期间保留键盘焦点，只在提交的区域显示进度、成功和错误反馈。
+   * @reason 两个区域共享写入锁，不能把另一处未提交的编辑标记为已保存。
+   */
+  const saveControls = (target: SaveTarget) => {
+    const current = feedback?.target === target ? feedback : null;
+    const saving = current?.status === 'saving';
+    const action = target === 'profile' ? saveProfile : saveSettings;
+    const label = target === 'profile' ? '保存资料' : '保存偏好';
+    return (
+      <>
+        <Button
+          onClick={() => void action()}
+          disabled={busy || !accessToken}
+          focusableWhenDisabled
+          aria-busy={saving}
+          className="aria-disabled:opacity-50"
+        >
+          {saving ? '保存中…' : label}
+        </Button>
+        {current?.status === 'error' && (
+          <Alert variant="destructive"><AlertDescription>{current.message}</AlertDescription></Alert>
+        )}
+        {current?.status === 'saved' && (
+          <Alert role="status"><AlertDescription>已保存。</AlertDescription></Alert>
+        )}
+      </>
+    );
+  };
+
   return (
     <div className="space-y-6" onChangeCapture={() => {
       editVersion.current += 1;
-      setSaved(false);
+      if (feedback?.status === 'saved') setFeedback(null);
     }}>
       <Card className="space-y-4 p-6">
         <div>
@@ -325,14 +382,12 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
           </span>
         </label>
 
-        <Button onClick={() => void saveProfile()} disabled={busy || !accessToken}>
-          {busy ? '保存中…' : '保存资料'}
-        </Button>
+        {saveControls('profile')}
       </Card>
 
-      <Card id="settings" ref={revealSettings} className="space-y-5 p-6">
+      <Card id="settings" ref={revealSettings} role="region" aria-labelledby="settings-heading" tabIndex={-1} className="space-y-5 p-6">
         <div>
-          <h2 className="text-lg font-semibold">界面偏好</h2>
+          <h2 id="settings-heading" className="text-lg font-semibold">界面偏好</h2>
           <p className="text-sm text-muted-foreground">
             通过 /api/user/settings 写入 language / theme / defaultModel / defaultPrompt。
           </p>
@@ -361,16 +416,23 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
         </label>
 
         <label className="block space-y-2 text-sm">
-          <span className="font-medium">默认模型</span>
-          <Input
+          <span id="model-label" className="font-medium">默认模型</span>
+          <select
             id="account-default-model"
+            aria-labelledby="model-label"
+            aria-describedby="model-help"
             value={defaultModel}
             onChange={(event) => setDefaultModel(event.target.value)}
-            maxLength={80}
-            placeholder="gpt-4.1-mini"
-          />
-          <span className="text-xs text-muted-foreground">
-            必须是服务端 allow-list 中的模型；留空则不改当前值。
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="">跟随系统</option>
+            {defaultModel && !models.includes(defaultModel) && (
+              <option value={defaultModel} disabled>{defaultModel}</option>
+            )}
+            {models.map((model) => <option key={model} value={model}>{model}</option>)}
+          </select>
+          <span id="model-help" className="text-xs text-muted-foreground">
+            必须是服务端 allow-list 中的模型。
           </span>
         </label>
 
@@ -390,13 +452,8 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
           </span>
         </label>
 
-        <Button onClick={() => void saveSettings()} disabled={busy || !accessToken}>
-          {busy ? '保存中…' : '保存偏好'}
-        </Button>
+        {saveControls('settings')}
       </Card>
-
-      {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-      {saved ? <Alert><AlertDescription>已保存。</AlertDescription></Alert> : null}
     </div>
   );
 }

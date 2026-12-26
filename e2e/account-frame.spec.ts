@@ -70,6 +70,22 @@ test('guest re-enters login in the top window and returns to the trusted documen
   await expect(page.getByLabel('邮箱')).toBeVisible();
 });
 
+test('a saved profile asks the host to refresh without posting identity fields', async ({ page }) => {
+  test.skip(!process.env.L5_SUPABASE_URL, 'Requires the disposable Auth stack');
+  await installAccountUser(page);
+  const frame = await openFrame(page, shell);
+  const name = frame.getByLabel('Display name');
+  await expect(name).toBeVisible();
+  await name.fill('Private display name');
+  await expect(message(page, 'session-changed')).toHaveCount(0);
+  const request = page.waitForResponse('**/api/user/profile');
+  await frame.getByRole('button', { name: '保存资料' }).press('Enter');
+  expect((await request).status()).toBe(200);
+  await expect(message(page, 'session-changed')).toHaveText('{"type":"acongm:session-changed","app":"account"}');
+  const { userInfo } = await (await page.request.get('/api/auth/session')).json();
+  expect(userInfo.displayName).toBe('Private display name');
+});
+
 test('account uses host theme and anchors, then removes private content on a rejected save', async ({ page }) => {
   await installAccountUser(page);
   const frame = await openFrame(page, shell, '#settings');
@@ -83,6 +99,7 @@ test('account uses host theme and anchors, then removes private content on a rej
   }, auth);
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(frame.getByRole('heading', { name: '账号与应用资料' })).toBeInViewport();
+  await expect(frame.getByRole('heading', { name: '账号与应用资料' })).toBeFocused();
   const name = frame.getByLabel('Display name');
   await name.fill('draft');
   await page.evaluate((origin) => {
@@ -90,6 +107,7 @@ test('account uses host theme and anchors, then removes private content on a rej
     frames[0].postMessage({ type: 'acongm:replace', path: '/account#settings' }, origin);
   }, auth);
   await expect(frame.getByRole('heading', { name: '界面偏好' })).toBeInViewport();
+  await expect(frame.getByRole('region', { name: '界面偏好' })).toBeFocused();
   await expect(name).toHaveValue('draft');
   await page.route('**/api/user/profile', (route) => route.fulfill({ status: 403, json: { message: 'forbidden' } }));
   const save = frame.getByRole('button', { name: '保存资料' });

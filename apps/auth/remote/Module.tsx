@@ -10,8 +10,10 @@ const Account = ({ bridge }: RemoteProps) => {
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!active) return;
-    const target = localPath.endsWith('#settings') ? page.current?.querySelector('#settings') : page.current;
-    target?.scrollIntoView({ block: 'start' });
+    const settings = localPath.endsWith('#settings');
+    const target = page.current?.querySelector<HTMLElement>(settings ? '#settings' : '#account-heading');
+    target?.focus({ preventScroll: true });
+    (settings ? target : page.current)?.scrollIntoView({ block: 'start' });
   }, [active, localPath]);
 
   return <div ref={page}>
@@ -25,7 +27,7 @@ const roots = new WeakMap<HTMLElement, Root>();
 /**
  * __CUSTOM__TAG__
  * @purpose 只暴露资料维护页面，登录和 OAuth 仍由独立站顶层完成。
- * @reason 通过账号应用自己的 React 19 和样式树渲染，宿主只接收会话失效通知。
+ * @reason 通过账号应用自己的 React 19 和样式树渲染，宿主只接收会话复查通知。
  */
 export const mount = (element: HTMLElement, props: RemoteProps) => {
   if (roots.has(element)) return;

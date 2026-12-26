@@ -17,6 +17,9 @@ const holdSave = async (page: Page, path: 'profile' | 'settings', body: object) 
   const sent = page.waitForRequest(endpoint);
   await page.getByRole('button', { name: path === 'profile' ? '保存资料' : '保存偏好' }).click();
   const request = await sent;
+  const busy = page.getByRole('button', { name: '保存中…' });
+  await expect(busy).toBeDisabled();
+  await expect(busy).toBeFocused();
   expect(request.method()).toBe('PATCH');
   return { patch: request.postDataJSON(), respond: () => release() };
 };
@@ -32,7 +35,7 @@ test('profile PATCH preserves later edits, clears with null, and keeps drafts af
   const save = page.getByRole('button', { name: '保存资料' });
   await name.fill('submitted');
   const result = await holdSave(page, 'profile', {
-    profile: { ...profile, display_name: 'submitted', displayName: 'submitted' },
+    profile: { ...profile, id: userInfo.id, display_name: 'submitted', displayName: 'submitted' },
     userInfo: { ...userInfo, displayName: 'submitted' },
   });
   expect(result.patch).toEqual({ displayName: 'submitted' });
@@ -64,31 +67,47 @@ test('settings response keeps later field values and the next PATCH omits unchan
   const { settings, userInfo } = await (await loaded).json();
   const language = page.getByLabel('Language');
   const theme = page.getByRole('combobox', { name: 'Theme' });
-  const model = page.getByLabel('默认模型');
+  const model = page.getByRole('combobox', { name: '默认模型', exact: true });
   const prompt = page.getByLabel('默认 Prompt');
   const save = page.getByRole('button', { name: '保存偏好' });
+  await expect(page.getByRole('region', { name: '界面偏好' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(language).toBeFocused();
   await language.fill('en');
   const result = await holdSave(page, 'settings', { settings: { ...settings, language: 'en' }, userInfo });
   expect(result.patch).toEqual({ language: 'en' });
   await language.fill('ja');
   await theme.selectOption('dark');
-  await model.fill('model-2');
+  await model.selectOption('deepseek-v4-pro');
   await prompt.fill('new draft');
   result.respond();
   await expect(save).toBeEnabled();
   await expect(language).toHaveValue('ja');
   await expect(theme).toHaveValue('dark');
-  await expect(model).toHaveValue('model-2');
+  await expect(model).toHaveValue('deepseek-v4-pro');
   await expect(prompt).toHaveValue('new draft');
   await expect(page.getByText('已保存。')).toHaveCount(0);
   await language.fill('en');
   const next = await holdSave(page, 'settings', {
-    settings: { ...settings, language: 'en', theme: 'dark', chat: { defaultModel: 'model-2', defaultPrompt: 'new draft' } },
+    settings: {
+      ...settings, language: 'en', theme: 'dark', overrides: { chat: { defaultModel: 'deepseek-v4-pro' } },
+      chat: { defaultModel: 'deepseek-v4-pro', defaultPrompt: 'new draft' },
+    },
     userInfo,
   });
-  expect(next.patch).toEqual({ theme: 'dark', defaultModel: 'model-2', defaultPrompt: 'new draft' });
+  expect(next.patch).toEqual({ theme: 'dark', defaultModel: 'deepseek-v4-pro', defaultPrompt: 'new draft' });
   next.respond();
-  await expect(page.getByText('已保存。')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '已保存。' })).toBeVisible();
+  await expect(save).toBeFocused();
+  await model.selectOption('');
+  const reset = await holdSave(page, 'settings', {
+    settings: { ...settings, language: 'en', theme: 'dark', chat: { ...settings.chat, defaultPrompt: 'new draft' } },
+    userInfo,
+  });
+  expect(reset.patch).toEqual({ defaultModel: null });
+  reset.respond();
+  await expect(save).toBeEnabled();
+  await expect(model).toHaveValue('');
   await prompt.fill('another draft');
   await expect(page.getByText('已保存。')).toHaveCount(0);
 });

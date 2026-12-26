@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Acongm/node-vercel-starter
-          ref: 2603476424dc40436404a649b1a19f941b92e230
+          ref: 0f78df86cf6aebcb6cd0ccc985ecd1ac17dc103b
           path: .l5-api
           persist-credentials: false
 
@@ -79,5 +79,5 @@ jobs:
           echo "L5_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "L5_SUPABASE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
 
-      - name: Verify sign-in, reload and logout
+      - name: Verify OAuth, profile and settings persistence, account isolation and logout
         run: pnpm test:e2e

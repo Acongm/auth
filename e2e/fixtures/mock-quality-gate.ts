@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { createIsolatedAccount } from './isolated-account';
 
 export const MOCK_SUPABASE_URL = 'http://mock-supabase.test';
 export const MOCK_ANON_KEY = 'mock-anon-key';
@@ -65,7 +66,9 @@ function createMe(kind: Exclude<AuthMockKind, 'none'>) {
   const settings = {
     language: 'zh-CN',
     theme: 'system',
-    chat: { defaultModel: 'deepseek-v4-flash', defaultPrompt: '' },
+    allowedModels: ['deepseek-flash', 'deepseek-v4-pro'],
+    overrides: {},
+    chat: { defaultModel: 'deepseek-flash', defaultPrompt: '' },
     preferences: {},
     schemaVersion: 1,
   };
@@ -97,14 +100,13 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
   let session = kind === 'none' ? null : createSession(kind);
   let me = kind === 'none' ? null : createMe(kind);
 
-  await page.route('**/api/auth/public-config', (route) =>
-    json(route, 200, {
-      supabaseUrl: MOCK_SUPABASE_URL,
-      supabaseAnonKey: MOCK_ANON_KEY,
-    }),
-  );
-
-  if (!process.env.L5_SUPABASE_URL)
+  if (!process.env.L5_SUPABASE_URL) {
+    await page.route('**/api/auth/public-config', (route) =>
+      json(route, 200, {
+        supabaseUrl: MOCK_SUPABASE_URL,
+        supabaseAnonKey: MOCK_ANON_KEY,
+      }),
+    );
     await page.route('**/auth/v1/**', (route) => {
       const url = route.request().url();
       const method = route.request().method();
@@ -131,26 +133,8 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
       return json(route, 200, {});
     });
 
-  await page.route('**/api/user/**', async (route) => {
-    const url = process.env.L5_SUPABASE_URL;
-    if (url) {
-      const authorization = route.request().headers().authorization;
-      if (!authorization) return json(route, 401, {});
-      const result = await page.request.get(url + '/auth/v1/user', {
-        headers: { authorization, apikey: process.env.L5_SUPABASE_KEY! },
-      });
-      if (!result.ok()) return json(route, 401, {});
-      const user = await result.json();
-      const profile = createMe('authenticated');
-      return json(route, 200, {
-        ...profile,
-        id: user.id,
-        email: user.email,
-        userInfo: { ...profile.userInfo, id: user.id, email: user.email },
-      });
-    }
-    return me ? json(route, 200, me) : json(route, 401, {});
-  });
+    await page.route('**/api/user/**', (route) => me ? json(route, 200, me) : json(route, 401, {}));
+  }
 
   if (!session) {
     return;
@@ -170,19 +154,18 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
 }
 
 export async function installAccountUser(page: Page) {
-  const service = process.env.L5_SUPABASE_URL;
-  await installAuthQualityGateMocks(page, { kind: service ? 'none' : 'authenticated' });
-  if (service) {
-    expect(new URL(service).hostname).toBe('127.0.0.1');
-    const response = await page.request.post(service + '/auth/v1/signup', {
-      headers: { apikey: process.env.L5_SUPABASE_KEY! },
-      data: { email: 'account-' + crypto.randomUUID() + '@example.com', password: 'Test-' + crypto.randomUUID() },
+  if (!process.env.L5_SUPABASE_URL) return installAuthQualityGateMocks(page, { kind: 'authenticated' });
+  const { cookie, accessToken } = await createIsolatedAccount(page.request);
+  // 直接植入刚注册的 Cookie 前等待本地 PostgREST 接受该会话，避免两个容器相差一秒。
+  await expect.poll(async () => {
+    const ready = await page.request.get(process.env.L5_SUPABASE_URL + '/rest/v1/profiles?select=id&limit=0', {
+      headers: { apikey: process.env.L5_SUPABASE_KEY!, authorization: 'Bearer ' + accessToken },
     });
-    expect(response.ok()).toBeTruthy();
-    await page.context().addCookies([{
-      name: 'sb-127-auth-token',
-      url: 'http://127.0.0.1:3100',
-      value: 'base64-' + Buffer.from(await response.body()).toString('base64url'),
-    }]);
-  }
+    return ready.status();
+  }).toBe(200);
+  await page.context().addCookies([{
+    name: 'sb-127-auth-token',
+    url: 'http://127.0.0.1:3100',
+    value: cookie,
+  }]);
 }

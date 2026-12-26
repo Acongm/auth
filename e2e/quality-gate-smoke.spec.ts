@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createIsolatedAccount } from './fixtures/isolated-account';
 import { MOCK_USER_EMAIL, installAuthQualityGateMocks } from './fixtures/mock-quality-gate';
 
 test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
@@ -93,8 +94,8 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
     expect(linked).toHaveLength(1);
   });
 
-  test('preview isolates unconfigured user proxy and filters callback destinations', async ({ request }) => {
-    expect((await request.get('/api/user/me')).status()).toBe(503);
+  test('preview denies unauthenticated user requests and filters callback destinations', async ({ request }) => {
+    expect((await request.get('/api/user/me')).status()).toBe(process.env.L5_SUPABASE_URL ? 401 : 503);
     for (const [target, allowed] of [
       ['https://www.acongm.com/docs?q=test', true],
       ['https://chat.acongm.com/', true],
@@ -115,20 +116,11 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
   });
 
   test('email sign-in establishes a durable session', async ({ page, request, baseURL }) => {
-    await installAuthQualityGateMocks(page, { kind: 'none' });
-    const email = process.env.L5_SUPABASE_URL
-      ? 'login-' + crypto.randomUUID() + '@example.com'
-      : MOCK_USER_EMAIL;
-    const password = 'Test-login-' + crypto.randomUUID();
     const url = process.env.L5_SUPABASE_URL;
-    if (url) {
-      expect(new URL(url).hostname).toBe('127.0.0.1');
-      const signup = await request.post(url + '/auth/v1/signup', {
-        headers: { apikey: process.env.L5_SUPABASE_KEY! },
-        data: { email, password },
-      });
-      expect(signup.ok()).toBeTruthy();
-    }
+    if (!url) await installAuthQualityGateMocks(page, { kind: 'none' });
+    const { email, password } = url
+      ? await createIsolatedAccount(request)
+      : { email: MOCK_USER_EMAIL, password: 'Test-login-' + crypto.randomUUID() };
     const account = baseURL + '/account#settings';
     const sessionRequest = page.waitForResponse('**/api/auth/session');
     await page.goto(account);

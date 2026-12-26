@@ -19,7 +19,7 @@ export default defineConfig({
   webServer: {
     command: 'pnpm --filter @acongm-peng/config build && pnpm --filter @acongm/auth-app dev',
     url: 'http://127.0.0.1:3100',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !process.env.L5_SUPABASE_URL,
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_SITE_URL: 'http://127.0.0.1:3100',
@@ -27,8 +27,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.L5_SUPABASE_KEY || MOCK_ANON_KEY,
       NEXT_PUBLIC_AUTH_URL: 'http://127.0.0.1:3100',
       NEXT_PUBLIC_AUTH_LOCAL: '1',
-      USER_API_UPSTREAM_URL: '',
-      AUTH_SESSION_URL: '',
+      USER_API_UPSTREAM_URL: process.env.L5_SUPABASE_URL ? 'http://127.0.0.1:3101/api/user' : '',
+      AUTH_SESSION_URL: process.env.L5_SUPABASE_URL ? 'http://127.0.0.1:3101/api/auth/session' : '',
       VERCEL_ENV: 'preview',
     },
   },
