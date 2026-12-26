@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getUserMe,
   updateUserProfile,
@@ -90,6 +90,14 @@ const revealSettings = (section: HTMLDivElement | null) => {
   if (section && window.location.hash === '#settings') section.scrollIntoView();
 };
 
+/**
+ * __CUSTOM__TAG__
+ * @purpose 保存响应只校正提交后未变动的字段，服务端快照仍作为下一次部分更新的基准。
+ * @reason 保存时允许继续输入，整表回填会覆盖这段时间新写的内容。
+ */
+const reconcileField = (submitted: string, confirmed: string) =>
+  (current: string) => current === submitted ? confirmed : current;
+
 function ProfileEditor({ userId, email, accessToken, rejectToken }: {
   userId: string;
   email?: string;
@@ -107,6 +115,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const editVersion = useRef(0);
 
   /**
    * __CUSTOM__TAG__
@@ -170,6 +179,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
 
   async function saveProfile() {
     if (!me || busy || !accessToken) return;
+    const submittedVersion = editVersion.current;
     setBusy(true);
     setSaved(false);
     setError(null);
@@ -196,7 +206,9 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
       };
       if (!Object.keys(patch).length) return;
       const result = await updateUserProfile(patch, { accessToken });
-      setPreferencesText(JSON.stringify(result.profile?.preferences ?? {}, null, 2));
+      setDisplayName(reconcileField(displayName, result.profile.displayName ?? ''));
+      setAvatarUrl(reconcileField(avatarUrl, result.profile.avatarUrl ?? ''));
+      setPreferencesText(reconcileField(preferencesText, JSON.stringify(result.profile.preferences, null, 2)));
       setMe((current) =>
         current
           ? {
@@ -206,7 +218,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
             }
           : current,
       );
-      setSaved(true);
+      setSaved(submittedVersion === editVersion.current);
     } catch (cause) {
       reportFailure(cause, '账号资料保存失败。');
     } finally {
@@ -216,6 +228,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
 
   async function saveSettings() {
     if (!me || busy || !accessToken) return;
+    const submittedVersion = editVersion.current;
     setBusy(true);
     setSaved(false);
     setError(null);
@@ -239,12 +252,12 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
             }
           : current,
       );
-      setLanguage(result.settings.language);
-      setTheme(result.settings.theme);
+      setLanguage(reconcileField(language, result.settings.language));
+      setTheme(reconcileField(theme, result.settings.theme));
       const chat = chatSettingsOf(result.settings);
-      setDefaultModel(chat.defaultModel);
-      setDefaultPrompt(chat.defaultPrompt);
-      setSaved(true);
+      setDefaultModel(reconcileField(defaultModel, chat.defaultModel));
+      setDefaultPrompt(reconcileField(defaultPrompt, chat.defaultPrompt));
+      setSaved(submittedVersion === editVersion.current);
     } catch (cause) {
       reportFailure(cause, '偏好设置保存失败。');
     } finally {
@@ -258,7 +271,10 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onChangeCapture={() => {
+      editVersion.current += 1;
+      setSaved(false);
+    }}>
       <Card className="space-y-4 p-6">
         <div>
           <h2 className="text-lg font-semibold">身份信息</h2>

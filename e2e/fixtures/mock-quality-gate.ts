@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 export const MOCK_SUPABASE_URL = 'http://mock-supabase.test';
 export const MOCK_ANON_KEY = 'mock-anon-key';
@@ -167,4 +167,22 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
       sameSite: 'Lax',
     },
   ]);
+}
+
+export async function installAccountUser(page: Page) {
+  const service = process.env.L5_SUPABASE_URL;
+  await installAuthQualityGateMocks(page, { kind: service ? 'none' : 'authenticated' });
+  if (service) {
+    expect(new URL(service).hostname).toBe('127.0.0.1');
+    const response = await page.request.post(service + '/auth/v1/signup', {
+      headers: { apikey: process.env.L5_SUPABASE_KEY! },
+      data: { email: 'account-' + crypto.randomUUID() + '@example.com', password: 'Test-' + crypto.randomUUID() },
+    });
+    expect(response.ok()).toBeTruthy();
+    await page.context().addCookies([{
+      name: 'sb-127-auth-token',
+      url: 'http://127.0.0.1:3100',
+      value: 'base64-' + Buffer.from(await response.body()).toString('base64url'),
+    }]);
+  }
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { installAuthQualityGateMocks } from './fixtures/mock-quality-gate';
+import { installAccountUser, installAuthQualityGateMocks } from './fixtures/mock-quality-gate';
 
 const auth = 'http://127.0.0.1:3100';
 const shell = 'http://127.0.0.1:8127';
@@ -70,22 +70,8 @@ test('guest re-enters login in the top window and returns to the trusted documen
   await expect(page.getByLabel('邮箱')).toBeVisible();
 });
 
-test('account uses host theme and anchors, then removes private content on a rejected save', async ({ page, request }) => {
-  const service = process.env.L5_SUPABASE_URL;
-  await installAuthQualityGateMocks(page, { kind: service ? 'none' : 'authenticated' });
-  if (service) {
-    expect(new URL(service).hostname).toBe('127.0.0.1');
-    const response = await request.post(service + '/auth/v1/signup', {
-      headers: { apikey: process.env.L5_SUPABASE_KEY! },
-      data: { email: 'account-' + crypto.randomUUID() + '@example.com', password: 'Test-' + crypto.randomUUID() },
-    });
-    expect(response.ok()).toBeTruthy();
-    await page.context().addCookies([{
-      name: 'sb-127-auth-token',
-      url: auth,
-      value: 'base64-' + Buffer.from(await response.body()).toString('base64url'),
-    }]);
-  }
+test('account uses host theme and anchors, then removes private content on a rejected save', async ({ page }) => {
+  await installAccountUser(page);
   const frame = await openFrame(page, shell, '#settings');
   await expect(message(page, 'header')).toHaveText('{"type":"acongm:header","app":"account","header":{}}');
   await expect(frame.getByRole('banner')).toHaveCount(0);
