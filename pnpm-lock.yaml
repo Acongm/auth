@@ -23,6 +23,9 @@ importers:
       '@acongm-peng/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@acongm-peng/platform-header':
+        specifier: file:vendor/acongm-peng-platform-header-0.1.0.tgz
+        version: file:apps/auth/vendor/acongm-peng-platform-header-0.1.0.tgz(react@19.2.8)
       '@base-ui/react':
         specifier: 1.6.0
         version: 1.6.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -118,6 +121,12 @@ importers:
         version: 5.9.3
 
 packages:
+
+  '@acongm-peng/platform-header@file:apps/auth/vendor/acongm-peng-platform-header-0.1.0.tgz':
+    resolution: {integrity: sha512-li7ww2sgdE4MYVLZ2AKhQzuHZJgbLD2sgkySot3h7QsSrt0IQShC9/vqJKhebmlACQC4Aw0T7GjrLbmyU+dMCg==, tarball: file:apps/auth/vendor/acongm-peng-platform-header-0.1.0.tgz}
+    version: 0.1.0
+    peerDependencies:
+      react: ^18.3.1 || ^19.0.0
 
   '@alloc/quick-lru@5.2.0':
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
@@ -2061,6 +2070,10 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@acongm-peng/platform-header@file:apps/auth/vendor/acongm-peng-platform-header-0.1.0.tgz(react@19.2.8)':
+    dependencies:
+      react: 19.2.8
 
   '@alloc/quick-lru@5.2.0': {}
 

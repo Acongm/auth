@@ -1,3 +1,4 @@
+import { PlatformBar } from '@/components/platform-bar';
 import { Github } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,10 +12,9 @@ type AuthShellProps = {
 
 export function AuthShell({ title, description, children }: AuthShellProps) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="absolute right-4 top-4">
-        <ThemeToggle showLabel={false} className="rounded-full" />
-      </div>
+    <>
+    <PlatformBar current="login" actions={<ThemeToggle showLabel={false} className="rounded-full" />} />
+    <main className="relative flex min-h-[calc(100dvh-var(--ac-header-height))] items-center justify-center px-4 py-10">
       <div className="grid w-full max-w-5xl gap-8 lg:grid-cols-[1.1fr_0.9fr]">
         <Card className="bg-card/70 p-8 backdrop-blur">
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">
@@ -34,6 +34,7 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
         <Card className="p-8 shadow-2xl">{children}</Card>
       </div>
     </main>
+    </>
   );
 }
 
