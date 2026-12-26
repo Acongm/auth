@@ -131,12 +131,14 @@ export function AuthAccountMenu({
                 <span className="acongm-auth-menu__header-name">{label}</span>
                 {email ? <span className="acongm-auth-menu__header-email">{email}</span> : null}
               </div>
-              <Menu.LinkItem className="acongm-auth-menu__item" href={accountBase}>
+              <Menu.LinkItem className="acongm-auth-menu__item" href={accountBase} target="_top" closeOnClick>
                 账号
               </Menu.LinkItem>
               <Menu.LinkItem
                 className="acongm-auth-menu__item"
                 href={`${accountBase}#settings`}
+                target="_top"
+                closeOnClick
               >
                 设置
               </Menu.LinkItem>

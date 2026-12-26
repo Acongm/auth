@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  getOAuthLoginUrl,
   getUserMe,
   updateUserProfile,
   updateUserSettings,
+  useAuthActions,
   useSession,
   UserApiError,
   type UserMe,
@@ -40,7 +40,8 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange }: {
   shellOrigin?: string;
   notifySessionChange: () => void;
 }) {
-  const { session, status, userId, accessToken, loading, error } = useSession();
+  const { client, session, status, userId, accessToken, loading, error } = useSession();
+  const { login } = useAuthActions({ client, session });
   const [rejectedToken, rejectToken] = useState<string>();
   const guest = status === 'anonymous' || status === 'unauthenticated' || rejectedToken === accessToken;
   useEffect(() => {
@@ -65,7 +66,7 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange }: {
           onClick={() => {
             const path = window.location.hash === '#settings' ? '/account#settings' : '/account';
             const returnTo = new URL(path, shellOrigin ?? window.location.origin).href;
-            window.open(getOAuthLoginUrl({ returnTo }), '_top');
+            login(returnTo);
           }}
         >
           登录或注册

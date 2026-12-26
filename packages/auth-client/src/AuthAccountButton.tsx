@@ -14,6 +14,8 @@ export type AuthAccountButtonProps = {
   variant?: 'nav' | 'sidebar' | 'icon' | 'avatar';
   /** 退出登录后的本地清理（如清除会话草稿），在 signOut 之后调用 */
   onSignedOut?: () => void;
+  /** 嵌入时由顶层 Auth 退出后返回的站内位置，默认回到当前页。 */
+  logoutReturnTo?: string;
   /** Override User API base (defaults to same-origin /api/user) */
   userApiBaseUrl?: string;
   /**
@@ -130,6 +132,7 @@ export function AuthAccountButton({
   className,
   variant = 'nav',
   onSignedOut,
+  logoutReturnTo,
   userApiBaseUrl,
   ensureAnonymous,
   menuFooter,
@@ -144,13 +147,10 @@ export function AuthAccountButton({
     baseUrl: userApiBaseUrl,
     ensureAnonymous,
   });
-  const { login, logout } = useAuthActions({ client, session });
+  const { login, logout } = useAuthActions({ client, session, onSignedOut, logoutReturnTo });
 
   const handleLogout = () => {
-    void (async () => {
-      await logout();
-      onSignedOut?.();
-    })();
+    void logout();
   };
 
   if (configured && loading && !session) {

@@ -6,6 +6,7 @@ import {
   claimAnonymousThreads,
   createBrowserClient,
   ensureAnonymousSession,
+  getAuthBaseUrl,
   getOAuthLoginUrl,
   isAnonymousSession,
   isAuthConfigured,
@@ -229,39 +230,49 @@ export function useUserInfo(options?: { baseUrl?: string; ensureAnonymous?: bool
   };
 }
 
+/**
+ * __CUSTOM__TAG__
+ * @purpose 从嵌入页面发起登录和全局退出时交给顶层 Auth，并保留回跳位置。
+ * @reason 旧宿主也可能展示子站账号菜单。独立站退出和显式的局部退出继续使用 Supabase。
+ */
 export function useAuthActions(options?: {
   client?: ReturnType<typeof createBrowserClient> | null;
   /** Prefer the caller's session so anonymous upgrade mode is accurate. */
   session?: Session | null;
+  logoutReturnTo?: string;
+  onSignedOut?: () => void;
 }) {
   const hasCallerSession = options?.client !== undefined && options.session !== undefined;
   const sessionHook = useSession({ skipBootstrap: hasCallerSession });
   const client = options?.client ?? sessionHook.client;
   const session = options?.session ?? sessionHook.session;
   const configured = Boolean(client) || sessionHook.configured;
+  const { logoutReturnTo, onSignedOut } = options ?? {};
 
   const login = useCallback(
     (returnTo?: string) => {
       const mode = resolveOAuthLoginMode(session);
-      const href =
-        typeof window !== 'undefined'
-          ? getOAuthLoginUrl({
-              returnTo: returnTo ?? window.location.href,
-              mode,
-            })
-          : getOAuthLoginUrl({ mode });
-      window.location.href = href;
+      const href = getOAuthLoginUrl({ returnTo: returnTo ?? window.location.href, mode });
+      window.open(href, '_top');
     },
     [session],
   );
 
   const logout = useCallback(
     async (scope?: 'local' | 'global' | 'others') => {
+      if (window.top !== window && (!scope || scope === 'global')) {
+        const url = new URL('/logout', getAuthBaseUrl());
+        const destination = new URL(logoutReturnTo ?? window.location.href, window.location.origin);
+        url.searchParams.set('return_to', destination.href);
+        window.open(url.href, '_top');
+        return;
+      }
       if (!client) return;
       await signOut(client, scope ? { scope } : undefined);
       clearAuthSessionCache();
+      if (scope !== 'others') onSignedOut?.();
     },
-    [client],
+    [client, logoutReturnTo, onSignedOut],
   );
 
   return { login, logout, client, configured };

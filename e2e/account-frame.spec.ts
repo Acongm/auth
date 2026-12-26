@@ -66,7 +66,7 @@ test('guest re-enters login in the top window and returns to the trusted documen
   await expect(frame.getByLabel('Display name')).toHaveCount(0);
   await frame.getByRole('button', { name: '登录或注册' }).click();
   await expect(page).toHaveURL((url) => url.origin === auth && url.pathname === '/login' &&
-    url.searchParams.get('return_to') === docs + '/account#settings');
+    url.searchParams.get('mode') === 'signin' && url.searchParams.get('return_to') === docs + '/account#settings');
   await expect(page.getByLabel('邮箱')).toBeVisible();
 });
 
