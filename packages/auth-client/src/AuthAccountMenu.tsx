@@ -77,7 +77,7 @@ export function AuthAccountMenu({
       data-variant={variant}
       data-open={open ? 'true' : 'false'}
     >
-      <Menu.Root open={open} onOpenChange={setOpen}>
+      <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
         <Menu.Trigger className={triggerClass} title={title}>
           {variant === 'icon' || variant === 'avatar' ? (
             photo ? (
