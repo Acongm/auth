@@ -13,6 +13,7 @@
     "@acongm-peng/auth-client": "workspace:*",
     "@acongm-peng/config": "workspace:*",
     "@acongm-peng/platform-header": "file:vendor/acongm-peng-platform-header-0.6.0.tgz",
+    "@acongm-peng/ui-theme": "0.3.0",
     "@base-ui/react": "1.6.0",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.1",

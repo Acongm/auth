@@ -26,6 +26,9 @@ importers:
       '@acongm-peng/platform-header':
         specifier: file:vendor/acongm-peng-platform-header-0.6.0.tgz
         version: file:apps/auth/vendor/acongm-peng-platform-header-0.6.0.tgz(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@acongm-peng/ui-theme':
+        specifier: 0.3.0
+        version: 0.3.0
       '@base-ui/react':
         specifier: 1.6.0
         version: 1.6.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -128,6 +131,9 @@ packages:
     peerDependencies:
       react: ^18.3.1 || ^19.0.0
       react-dom: ^18.3.1 || ^19.0.0
+
+  '@acongm-peng/ui-theme@0.3.0':
+    resolution: {integrity: sha512-IkQqWw3kCAzDbvX6pJXdZOLTcWRVgNQcjlkB9Z3uAT7DDGMppKZAKffJDHdktaqTqH6gPf+bwQhVuvjDVI5eSA==}
 
   '@alloc/quick-lru@5.2.0':
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
@@ -2081,6 +2087,8 @@ snapshots:
       - '@date-fns/tz'
       - '@types/react'
       - date-fns
+
+  '@acongm-peng/ui-theme@0.3.0': {}
 
   '@alloc/quick-lru@5.2.0': {}
 
