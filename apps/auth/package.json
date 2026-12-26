@@ -4,15 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3100",
-    "build": "next build",
+    "build": "pnpm run build:remote && next build",
     "start": "next start --port 3100",
     "lint": "next lint",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:remote": "rsbuild build && node remote/verify.mjs"
   },
   "dependencies": {
     "@acongm-peng/auth-client": "workspace:*",
     "@acongm-peng/config": "workspace:*",
-    "@acongm-peng/platform-header": "file:vendor/acongm-peng-platform-header-0.6.0.tgz",
+    "@acongm-peng/platform-header": "file:vendor/acongm-peng-platform-header-0.7.0.tgz",
     "@acongm-peng/ui-theme": "0.3.0",
     "@base-ui/react": "1.6.0",
     "@supabase/ssr": "^0.6.1",
@@ -26,12 +27,16 @@
     "tailwind-merge": "3.6.0"
   },
   "devDependencies": {
+    "@module-federation/rsbuild-plugin": "2.9.7",
+    "@rsbuild/core": "2.3.10",
+    "@rsbuild/plugin-react": "2.1.1",
     "@tailwindcss/postcss": "^4.0.14",
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "eslint": "^9.22.0",
     "eslint-config-next": "^15.2.3",
+    "postcss": "8.5.25",
     "tailwindcss": "^4.0.14",
     "typescript": "^5.8.2"
   }

@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/mf/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+        ],
+      },
+      {
         source: "/((?!account$).*)",
         headers: [
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

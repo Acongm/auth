@@ -1,0 +1,47 @@
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import type { RemoteProps } from '@acongm-peng/platform-header/remote';
+import { AccountContent } from '@/components/account-content';
+
+declare const __ACCOUNT_STYLES__: string;
+
+const Account = ({ bridge }: RemoteProps) => {
+  const { localPath, active } = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot);
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const target = localPath.endsWith('#settings') ? page.current?.querySelector('#settings') : page.current;
+    target?.scrollIntoView({ block: 'start' });
+  }, [active, localPath]);
+
+  return <div ref={page}>
+    <AccountContent shellOrigin={location.origin} notifySessionChange={bridge.refreshSession}
+      baseUrl={bridge.apiBase + '/user'} />
+  </div>;
+};
+
+const roots = new WeakMap<HTMLElement, Root>();
+
+/**
+ * __CUSTOM__TAG__
+ * @purpose 只暴露资料维护页面，登录和 OAuth 仍由独立站顶层完成。
+ * @reason 通过账号应用自己的 React 19 和样式树渲染，宿主只接收会话失效通知。
+ */
+export const mount = (element: HTMLElement, props: RemoteProps) => {
+  if (roots.has(element)) return;
+  const shadow = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
+  const styles = document.createElement('style');
+  styles.textContent = __ACCOUNT_STYLES__;
+  const content = document.createElement('div');
+  shadow.replaceChildren(styles, content);
+  const root = createRoot(content);
+  roots.set(element, root);
+  root.render(<Account {...props} />);
+};
+
+/** 离开账号页时卸载私有表单及其会话订阅。 */
+export const unmount = (element: HTMLElement) => {
+  const root = roots.get(element);
+  roots.delete(element);
+  if (root) queueMicrotask(() => root.unmount());
+};

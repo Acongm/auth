@@ -36,7 +36,8 @@ function chatSettingsOf(settings: UserSettingsView) {
  * @purpose 会话失效时通知宿主复查，登录按钮始终在顶层打开。
  * @reason 父站不接收令牌或用户资料，回跳只使用已握手的域名和账号锚点。
  */
-export function AccountProfileForm({ shellOrigin, notifySessionChange }: {
+export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }: {
+  baseUrl?: string;
   shellOrigin?: string;
   notifySessionChange: () => void;
 }) {
@@ -76,7 +77,7 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange }: {
   }
 
   return (
-    <ProfileEditor key={userId} userId={userId} email={session?.user.email}
+    <ProfileEditor baseUrl={baseUrl} key={userId} userId={userId} email={session?.user.email}
       accessToken={accessToken} rejectToken={rejectToken} />
   );
 }
@@ -98,7 +99,8 @@ const revealSettings = (section: HTMLDivElement | null) => {
 const reconcileField = (submitted: string, confirmed: string) =>
   (current: string) => current === submitted ? confirmed : current;
 
-function ProfileEditor({ userId, email, accessToken, rejectToken }: {
+function ProfileEditor({ userId, email, accessToken, rejectToken, baseUrl }: {
+  baseUrl?: string;
   userId: string;
   email?: string;
   accessToken: string;
@@ -136,7 +138,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
     setError(null);
     if (!accessToken) return;
 
-    void getUserMe({ accessToken })
+    void getUserMe({ accessToken, baseUrl })
       .then((next) => {
         if (cancelled) return;
         if (next.isAnonymous || next.userInfo.isAnonymous || next.id !== userId) {
@@ -163,7 +165,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, me, rejectToken, reportFailure, userId]);
+  }, [accessToken, baseUrl, me, rejectToken, reportFailure, userId]);
 
   const identity = useMemo(() => {
     const userInfo = me?.userInfo;
@@ -205,7 +207,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
         ...(JSON.stringify(preferences) === JSON.stringify(me.profile?.preferences ?? {}) ? {} : { preferences }),
       };
       if (!Object.keys(patch).length) return;
-      const result = await updateUserProfile(patch, { accessToken });
+      const result = await updateUserProfile(patch, { accessToken, baseUrl });
       setDisplayName(reconcileField(displayName, result.profile.displayName ?? ''));
       setAvatarUrl(reconcileField(avatarUrl, result.profile.avatarUrl ?? ''));
       setPreferencesText(reconcileField(preferencesText, JSON.stringify(result.profile.preferences, null, 2)));
@@ -242,7 +244,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken }: {
         ...(defaultPrompt.trim() === previous.defaultPrompt ? {} : { defaultPrompt: defaultPrompt.trim() || null }),
       };
       if (!Object.keys(patch).length) return;
-      const result = await updateUserSettings(patch, { accessToken });
+      const result = await updateUserSettings(patch, { accessToken, baseUrl });
       setMe((current) =>
         current
           ? {
