@@ -13,7 +13,7 @@ const docs = 'http://127.0.0.1:8128';
 const openAccount = async (page: Page, origin: string, hash = '') => {
   await page.context().grantPermissions(['local-network-access'], { origin });
   if (process.env.L5_SUPABASE_URL) {
-    await page.route(origin + '/api/**', async (route) => {
+    await page.context().route(origin + '/api/**', async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname.replace('/api/account/', '/api/');
       const response = await route.fetch({ url: auth + path + url.search });
@@ -73,6 +73,33 @@ test('Auth pages deny embedding before changing authentication', async ({ reques
     expect(blocked.headers()['location']).toBeUndefined();
     expect(blocked.headers()['set-cookie']).toBeUndefined();
   }
+});
+
+test('missing configuration and a failed session stay retryable until the guest is confirmed', async ({ page }) => {
+  const retry = Promise.withResolvers<void>();
+  let sessions = 0;
+  await page.route(shell + '/api/auth/public-config', (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route(shell + '/api/auth/session', async (route) => {
+    sessions += 1;
+    if (sessions === 1) return route.fulfill({ status: 503, json: {} });
+    await retry.promise;
+    return route.fulfill({ json: { configured: false, authenticated: false } });
+  });
+  await openAccount(page, shell);
+  const alert = page.getByRole('alert');
+  const guest = page.getByRole('button', { name: '登录或注册' });
+  await expect(alert).toContainText('Session request failed');
+  await expect(guest).toHaveCount(0);
+  await expect(page.locator('output')).toHaveCount(0);
+  await alert.getByRole('button', { name: '重试' }).press('Enter');
+  await expect(page.getByText('正在读取账号状态…')).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(guest).toHaveCount(0);
+  await expect(page.locator('output')).toHaveCount(0);
+  retry.resolve();
+  await expect(guest).toBeVisible();
+  await expect(page.locator('output')).toHaveText('[]');
+  expect(sessions).toBe(2);
 });
 
 test('guest re-enters login in the top window and returns to the document host', async ({ page }) => {

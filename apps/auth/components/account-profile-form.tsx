@@ -64,19 +64,29 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }
   shellOrigin?: string;
   notifySessionChange?: () => void;
 }) {
-  const { client, session, status, userId, accessToken, loading, error } = useSession();
+  const { client, session, status, userId, accessToken, error, retry } = useSession();
   const { login } = useAuthActions({ client, session });
   const [rejectedToken, rejectToken] = useState<string>();
-  const guest = status === 'anonymous' || status === 'unauthenticated' || rejectedToken === accessToken;
+  const guest = status === 'anonymous' || status === 'unauthenticated' ||
+    (status === 'authenticated' && rejectedToken === accessToken);
   useEffect(() => {
-    if (shellOrigin && !loading && !error && guest) notifySessionChange?.();
-  }, [shellOrigin, loading, error, guest, notifySessionChange]);
+    if (shellOrigin && guest) notifySessionChange?.();
+  }, [shellOrigin, guest, notifySessionChange]);
 
-  if (loading) {
+  if (status === 'restoring') {
     return <p className="text-sm text-muted-foreground">正在读取账号状态…</p>;
   }
 
-  if (error) return <Alert role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (status === 'error') {
+    return (
+      <Alert role="alert">
+        <AlertDescription>
+          {error}
+          <Button type="button" variant="outline" size="sm" onClick={retry}>重试</Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
   if (guest || !userId || !accessToken) {
     return (
       <Card className="space-y-4 p-6">
