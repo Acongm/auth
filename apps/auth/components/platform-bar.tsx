@@ -2,11 +2,8 @@ import { PlatformHeader } from '@acongm-peng/platform-header';
 import type { ReactNode } from 'react';
 import '@acongm-peng/platform-header/style.css';
 
-const urls = {
-  home: process.env.NEXT_PUBLIC_SHELL_URL || 'https://acongm.com/',
-  docs: process.env.NEXT_PUBLIC_DOCS_URL || 'https://doc.acongm.com/',
-  chat: process.env.NEXT_PUBLIC_CHAT_URL || 'https://chat.acongm.com/',
-};
+const home = process.env.NEXT_PUBLIC_SHELL_URL || 'https://acongm.com/';
+const urls = { home, docs: new URL('/doc/core', home).href, chat: new URL('/chat', home).href };
 
 export const PlatformBar = ({ actions, current }: {
   actions: ReactNode;
