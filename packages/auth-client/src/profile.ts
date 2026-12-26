@@ -37,6 +37,8 @@ export type UserSettingsView = {
   };
   preferences: Record<string, unknown>;
   schemaVersion?: number;
+  /** 当前部署支持的模型，保留服务端返回的标识和顺序。 */
+  allowedModels?: string[];
   defaults?: Record<string, unknown>;
   overrides?: Record<string, unknown>;
   effective?: Record<string, unknown>;
@@ -63,7 +65,8 @@ export type UpdateApplicationProfile = {
 export type UpdateUserSettings = {
   language?: string;
   theme?: 'system' | 'light' | 'dark' | string;
-  defaultModel?: string;
+  /** 省略保留原选择，显式 null 恢复跟随平台。 */
+  defaultModel?: string | null;
   defaultPrompt?: string | null;
   skills?: AgentSkill[] | null;
   preferences?: Record<string, unknown>;
@@ -203,6 +206,9 @@ function normalizeSettings(raw: unknown): UserSettingsView {
           : {},
       chat: normalizeSettingsChat(row.chat ?? (row.effective as Record<string, unknown> | undefined)?.chat),
       schemaVersion: typeof row.schemaVersion === 'number' ? row.schemaVersion : undefined,
+      allowedModels: Array.isArray(row.allowedModels)
+        ? row.allowedModels.filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
+        : undefined,
       defaults: asRecord(row.defaults),
       overrides: asRecord(row.overrides),
       effective: asRecord(row.effective),

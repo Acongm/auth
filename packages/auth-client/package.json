@@ -1,6 +1,6 @@
 {
   "name": "@acongm-peng/auth-client",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Supabase SSO client for portal / chat (source: Acongm/auth)",
   "type": "module",
   "sideEffects": false,

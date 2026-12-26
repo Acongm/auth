@@ -53,6 +53,11 @@ export type AuthAccountMenuProps = {
   menuFooter?: ReactNode;
 };
 
+/**
+ * __CUSTOM__TAG__
+ * @purpose 所有布局共用“账号菜单”这个可访问名称。
+ * @reason 头像触发器的图片和首字母不提供文本，默认的 aria-labelledby 会覆盖菜单自己的名称。
+ */
 export function AuthAccountMenu({
   label,
   photo,
@@ -125,6 +130,7 @@ export function AuthAccountMenu({
             <Menu.Popup
               style={{ position: 'static' }}
               className="acongm-auth-menu__panel"
+              aria-labelledby={undefined}
               aria-label="账号菜单"
             >
               <div className="acongm-auth-menu__header">
