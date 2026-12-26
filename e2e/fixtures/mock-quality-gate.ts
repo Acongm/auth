@@ -133,7 +133,7 @@ export async function installAuthQualityGateMocks(page: Page, options: AuthMockO
       return json(route, 200, {});
     });
 
-    await page.route('**/api/user/**', (route) => me ? json(route, 200, me) : json(route, 401, {}));
+    await page.route(/\/api\/(?:account\/)?user\//, (route) => me ? json(route, 200, me) : json(route, 401, {}));
   }
 
   if (!session) {

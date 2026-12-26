@@ -11,8 +11,7 @@ export async function middleware(request: NextRequest) {
    */
   const destination = request.headers.get("sec-fetch-dest");
   if (
-    destination && ["iframe", "frame", "fencedframe", "object", "embed"].includes(destination) &&
-    (request.nextUrl.pathname !== "/account" || request.nextUrl.search)
+    destination && ["iframe", "frame", "fencedframe", "object", "embed"].includes(destination)
   ) {
     return new NextResponse(null, { status: 403 });
   }

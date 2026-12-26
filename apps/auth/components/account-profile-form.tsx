@@ -62,14 +62,14 @@ const modelOptions = (models: string[], selected: string) => {
 export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }: {
   baseUrl?: string;
   shellOrigin?: string;
-  notifySessionChange: () => void;
+  notifySessionChange?: () => void;
 }) {
   const { client, session, status, userId, accessToken, loading, error } = useSession();
   const { login } = useAuthActions({ client, session });
   const [rejectedToken, rejectToken] = useState<string>();
   const guest = status === 'anonymous' || status === 'unauthenticated' || rejectedToken === accessToken;
   useEffect(() => {
-    if (shellOrigin && !loading && !error && guest) notifySessionChange();
+    if (shellOrigin && !loading && !error && guest) notifySessionChange?.();
   }, [shellOrigin, loading, error, guest, notifySessionChange]);
 
   if (loading) {
@@ -131,7 +131,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionC
   email?: string;
   accessToken: string;
   rejectToken: (token: string) => void;
-  notifySessionChange: () => void;
+  notifySessionChange?: () => void;
 }) {
   const [me, setMe] = useState<UserMe | null>(null);
   const [displayName, setDisplayName] = useState('');
@@ -248,7 +248,7 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionC
           : current,
       );
       setFeedback(submittedVersion === editVersion.current ? { target: 'profile', status: 'saved' } : null);
-      notifySessionChange();
+      notifySessionChange?.();
     } catch (cause) {
       reportFailure('profile', cause, '账号资料保存失败。');
     }

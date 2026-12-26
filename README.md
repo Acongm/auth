@@ -37,13 +37,11 @@ Root Directory 设为 `apps/auth`，详见 [docs/oauth-setup.md](./docs/oauth-se
 
 ### Shell 账号页
 
-Shell 确认用户已登录后，加载 `https://auth.acongm.com/account` 或 `/account#settings`。Auth 使用 `@acongm-peng/platform-header/bridge` 的 `useShellFrame` 校验父窗口。只有握手时收到 `header: 'host'` 才隐藏本站页头。资料和偏好仍由 Auth 通过 `auth-client` 请求和保存。
+Shell 验证登录后，从 `https://auth.acongm.com/mf/mf-manifest.json` 加载 `account/Module`。独立入口 `https://auth.acongm.com/account` 自行渲染页头，两个入口共用资料和偏好表单。登录、OAuth 回调和退出均在顶层完成。所有 Auth 页面禁止被嵌入，只有公开的联邦静态资源提供跨域读取。
 
-访客、会话失效或账号不匹配时，子页撤下编辑器，向已握手的父站发出 `{ type: 'acongm:session-changed', app: 'account' }`。宿主重新读取会话。登录、OAuth 回调和退出均在顶层完成。普通网络错误和 403 保留原有错误展示。
+宿主通过共享的 `platform-header/remote` 传递公开路径和请求前缀。资料请求由 `auth-client` 发往 `/api/account/user/*`，独立站使用 `/api/user/*`。保存资料或会话失效时，模块调用无参数的 `refreshSession()`，宿主重新读取会话。403 和网络错误保留草稿。离开账号页后会卸载私有表单。
 
-先部署 Auth，再启用 Shell 账号入口。核对 `/account` 响应只允许 `https://acongm.com` 和 `https://doc.acongm.com` 作为祖先页面，且没有额外的 `X-Frame-Options: DENY`。其他页面继续禁止嵌入。回退时先将宿主入口切回顶层链接，再回退 Auth。
-
-本地使用 `NEXT_PUBLIC_AUTH_LOCAL=1`、`NEXT_PUBLIC_AUTH_URL=http://127.0.0.1:3100` 运行 `pnpm dev`，Shell 对应同名主机的 8127 和 8128 端口。执行 `pnpm test:e2e e2e/account-frame.spec.ts` 验证跨源嵌入、顶层登录、锚点和失效处理。默认模拟宿主与账号服务。
+运行 `pnpm test:e2e e2e/account-federation.spec.ts`，测试会生成联邦资源，并以两个不同端口的宿主加载真实模块，检查锚点、主题、登录返回地址、保存和会话失效。默认模拟账号服务，CI 另用隔离 Supabase 校验持久化。回退使用仍提供同一模块契约的 Auth 发布版本。
 
 ## 子应用接入
 

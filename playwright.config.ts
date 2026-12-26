@@ -17,7 +17,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm --filter @acongm-peng/config build && pnpm --filter @acongm/auth-app dev',
+    command: 'pnpm --filter @acongm-peng/config build && pnpm --filter @acongm/auth-app build:remote && pnpm --filter @acongm/auth-app dev',
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: !process.env.CI && !process.env.L5_SUPABASE_URL,
     timeout: 120_000,

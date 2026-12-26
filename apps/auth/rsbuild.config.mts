@@ -20,8 +20,9 @@ export default defineConfig(async () => {
       dts: false,
     })],
     output: { distPath: { root: 'public/mf' }, assetPrefix: 'auto' },
+    tools: { htmlPlugin: false },
     source: {
-      entry: { index: './remote/Module.tsx' },
+      entry: {},
       define: {
         __ACCOUNT_STYLES__: JSON.stringify(css),
         'process.env.NEXT_PUBLIC_SUPABASE_URL': 'undefined',
