@@ -4,6 +4,19 @@ import { createServerClient } from "@acongm-peng/auth-client/server";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 
 export async function middleware(request: NextRequest) {
+  /**
+   * __CUSTOM__TAG__
+   * @purpose 在处理 OAuth 和退出前拦截框架内的认证请求。
+   * @reason CSP 在浏览器收到响应时才生效，无法阻止服务器换取或清除会话。
+   */
+  const destination = request.headers.get("sec-fetch-dest");
+  if (
+    destination && ["iframe", "frame", "fencedframe", "object", "embed"].includes(destination) &&
+    (request.nextUrl.pathname !== "/account" || request.nextUrl.search)
+  ) {
+    return new NextResponse(null, { status: 403 });
+  }
+
   // Site URL misconfig often lands OAuth codes on `/` — forward to /callback.
   if (
     request.nextUrl.pathname === "/" &&

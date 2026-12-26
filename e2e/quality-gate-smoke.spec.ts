@@ -26,19 +26,27 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
     await page.goto('/login');
     const header = page.getByRole('banner');
     const theme = header.getByRole('group', { name: '主题' });
-    const dark = theme.getByRole('button', { name: '切换到深色模式' });
+    const toggle = theme.getByRole('button', { name: '主题' });
+    const choose = async (name: string) => {
+      await toggle.click();
+      await page.getByRole('menuitem', { name }).click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    };
     await expect(page.getByLabel('邮箱')).toBeVisible({ timeout: 30_000 });
-    await dark.click();
+    await choose('切换到深色模式');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.goto('/account');
-    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(header.getByRole('combobox', { name: '切换项目，当前账号' })).toBeInViewport();
-    await theme.getByRole('button', { name: '切换到跟随系统' }).click();
+    await choose('切换到跟随系统');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.setViewportSize({ width: 1024, height: 740 });
+    await expect(theme.getByRole('button', { name: '切换到跟随系统' })).toHaveAttribute('aria-pressed', 'true');
     await theme.getByRole('button', { name: '切换到浅色模式' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(theme.getByRole('button', { name: '切换到浅色模式' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('anonymous account visitors cannot edit profile', async ({ page }, testInfo) => {

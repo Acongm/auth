@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getOAuthLoginUrl,
   getUserMe,
   updateUserProfile,
   updateUserSettings,
   useSession,
-  type Session,
+  UserApiError,
   type UserMe,
   type UserSettingsView,
 } from '@acongm-peng/auth-client';
@@ -31,13 +31,28 @@ function chatSettingsOf(settings: UserSettingsView) {
   };
 }
 
-export function AccountProfileForm() {
-  const { session, loading } = useSession();
+/**
+ * __CUSTOM__TAG__
+ * @purpose 会话失效时通知宿主复查，登录按钮始终在顶层打开。
+ * @reason 父站不接收令牌或用户资料，回跳只使用已握手的域名和账号锚点。
+ */
+export function AccountProfileForm({ shellOrigin, notifySessionChange }: {
+  shellOrigin?: string;
+  notifySessionChange: () => void;
+}) {
+  const { session, status, userId, accessToken, loading, error } = useSession();
+  const [rejectedToken, rejectToken] = useState<string>();
+  const guest = status === 'anonymous' || status === 'unauthenticated' || rejectedToken === accessToken;
+  useEffect(() => {
+    if (shellOrigin && !loading && !error && guest) notifySessionChange();
+  }, [shellOrigin, loading, error, guest, notifySessionChange]);
+
   if (loading) {
     return <p className="text-sm text-muted-foreground">正在读取账号状态…</p>;
   }
 
-  if (!session || session.user.is_anonymous) {
+  if (error) return <Alert role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (guest || !userId || !accessToken) {
     return (
       <Card className="space-y-4 p-6">
         <div>
@@ -48,7 +63,9 @@ export function AccountProfileForm() {
         </div>
         <Button
           onClick={() => {
-            window.location.href = getOAuthLoginUrl({ returnTo: window.location.href });
+            const path = window.location.hash === '#settings' ? '/account#settings' : '/account';
+            const returnTo = new URL(path, shellOrigin ?? window.location.origin).href;
+            window.open(getOAuthLoginUrl({ returnTo }), '_top');
           }}
         >
           登录或注册
@@ -57,11 +74,27 @@ export function AccountProfileForm() {
     );
   }
 
-  return <ProfileEditor key={session.user.id} session={session} />;
+  return (
+    <ProfileEditor key={userId} userId={userId} email={session?.user.email}
+      accessToken={accessToken} rejectToken={rejectToken} />
+  );
 }
 
-function ProfileEditor({ session }: { session: Session }) {
-  const accessToken = session.access_token;
+/**
+ * __CUSTOM__TAG__
+ * @purpose 在首次打开偏好设置时定位锚点。
+ * @reason 设置表单在资料请求完成后才挂载，浏览器首次导航时还找不到目标。
+ */
+const revealSettings = (section: HTMLDivElement | null) => {
+  if (section && window.location.hash === '#settings') section.scrollIntoView();
+};
+
+function ProfileEditor({ userId, email, accessToken, rejectToken }: {
+  userId: string;
+  email?: string;
+  accessToken: string;
+  rejectToken: (token: string) => void;
+}) {
   const [me, setMe] = useState<UserMe | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -74,6 +107,19 @@ function ProfileEditor({ session }: { session: Session }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  /**
+   * __CUSTOM__TAG__
+   * @purpose 只在当前令牌失效时撤下编辑器。
+   * @reason 旧请求不能影响续期后的会话，网络失败和无权限仍展示接口错误。
+   */
+  const reportFailure = useCallback((cause: unknown, fallback: string) => {
+    if (cause instanceof UserApiError && cause.status === 401) {
+      rejectToken(accessToken);
+      return;
+    }
+    setError(cause instanceof Error ? cause.message : fallback);
+  }, [accessToken, rejectToken]);
+
   useEffect(() => {
     let cancelled = false;
     if (me) return;
@@ -83,6 +129,10 @@ function ProfileEditor({ session }: { session: Session }) {
     void getUserMe({ accessToken })
       .then((next) => {
         if (cancelled) return;
+        if (next.isAnonymous || next.userInfo.isAnonymous || next.id !== userId) {
+          rejectToken(accessToken);
+          return;
+        }
         setMe(next);
         setDisplayName(next.profile?.displayName ?? '');
         setAvatarUrl(next.profile?.avatarUrl ?? '');
@@ -96,26 +146,26 @@ function ProfileEditor({ session }: { session: Session }) {
       })
       .catch((cause) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : '账号资料加载失败。');
+          reportFailure(cause, '账号资料加载失败。');
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [accessToken, me]);
+  }, [accessToken, me, rejectToken, reportFailure, userId]);
 
   const identity = useMemo(() => {
     const userInfo = me?.userInfo;
     return {
-      id: userInfo?.id ?? me?.id ?? session?.user.id ?? '',
-      email: userInfo?.email ?? me?.email ?? session?.user.email ?? '',
+      id: userInfo?.id ?? me?.id ?? userId,
+      email: userInfo?.email ?? me?.email ?? email ?? '',
       displayName: userInfo?.displayName ?? me?.name ?? '',
       role: userInfo?.role ?? me?.role ?? '',
       tier: userInfo?.tier ?? me?.tier ?? '',
       source: userInfo?.source ?? '',
     };
-  }, [me, session]);
+  }, [me, userId, email]);
 
   async function saveProfile() {
     if (!me || busy || !accessToken) return;
@@ -157,7 +207,7 @@ function ProfileEditor({ session }: { session: Session }) {
       );
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '账号资料保存失败。');
+      reportFailure(cause, '账号资料保存失败。');
     } finally {
       setBusy(false);
     }
@@ -195,7 +245,7 @@ function ProfileEditor({ session }: { session: Session }) {
       setDefaultPrompt(chat.defaultPrompt);
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '偏好设置保存失败。');
+      reportFailure(cause, '偏好设置保存失败。');
     } finally {
       setBusy(false);
     }
@@ -261,7 +311,7 @@ function ProfileEditor({ session }: { session: Session }) {
         </Button>
       </Card>
 
-      <Card id="settings" className="space-y-5 p-6">
+      <Card id="settings" ref={revealSettings} className="space-y-5 p-6">
         <div>
           <h2 className="text-lg font-semibold">界面偏好</h2>
           <p className="text-sm text-muted-foreground">

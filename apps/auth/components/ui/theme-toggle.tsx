@@ -8,7 +8,7 @@ import {
   setTheme,
   watchSystemTheme,
   type AcongmTheme,
-} from "@/lib/theme";
+} from "@acongm-peng/platform-header/theme";
 
 export const ThemeToggle = () => {
   const [theme, setCurrentTheme] = useState<AcongmTheme>("system");

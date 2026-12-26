@@ -13,14 +13,6 @@
       "policy": "managed"
     },
     {
-      "name": "theme-runtime",
-      "source": "registry/acongm/lib/theme.ts",
-      "local": "apps/auth/lib/theme.ts",
-      "sourceSha": "84b0d3843caf71cd22ac8f439bb7ef58c7a7c25e",
-      "localSha": "84b0d3843caf71cd22ac8f439bb7ef58c7a7c25e",
-      "policy": "managed"
-    },
-    {
       "name": "button",
       "source": "registry/acongm/ui/button.tsx",
       "local": "apps/auth/components/ui/button.tsx",
@@ -81,7 +73,7 @@
       "source": "registry/acongm/ui/theme-toggle.tsx",
       "local": "apps/auth/components/ui/theme-toggle.tsx",
       "sourceSha": "e39cd5c29ee0667fec04d7c7f29b1f7110ebdb0b",
-      "localSha": "eaf4fa881da796c35b65be1ecc488b25e0261865",
+      "localSha": "573173f02bafffa59e6f801309d7b129426aa5c8",
       "policy": "customized",
       "note": "Platform recipe stays app-local; generic core primitives are managed separately."
     }

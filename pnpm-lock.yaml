@@ -24,8 +24,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/config
       '@acongm-peng/platform-header':
-        specifier: file:vendor/acongm-peng-platform-header-0.4.0.tgz
-        version: file:apps/auth/vendor/acongm-peng-platform-header-0.4.0.tgz(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: file:vendor/acongm-peng-platform-header-0.6.0.tgz
+        version: file:apps/auth/vendor/acongm-peng-platform-header-0.6.0.tgz(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@base-ui/react':
         specifier: 1.6.0
         version: 1.6.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -122,9 +122,9 @@ importers:
 
 packages:
 
-  '@acongm-peng/platform-header@file:apps/auth/vendor/acongm-peng-platform-header-0.4.0.tgz':
-    resolution: {integrity: sha512-/Z0eggy9BNby84o7mx/Ckc65t9/FZQUWYHPjzQqEL20dTrg1Vx7KPnPDZYEL+aZ4TIOCNvc4mU2oi1wWQXQGIg==, tarball: file:apps/auth/vendor/acongm-peng-platform-header-0.4.0.tgz}
-    version: 0.4.0
+  '@acongm-peng/platform-header@file:apps/auth/vendor/acongm-peng-platform-header-0.6.0.tgz':
+    resolution: {integrity: sha512-kNj2H1Dd63/OZL4EMLeDYuidmZS09Pr5Jxxze44+/7Vr0beZb/tcXtUN/DdV6pxnhWJTctQfyMK60Q+n63Rvzg==, tarball: file:apps/auth/vendor/acongm-peng-platform-header-0.6.0.tgz}
+    version: 0.6.0
     peerDependencies:
       react: ^18.3.1 || ^19.0.0
       react-dom: ^18.3.1 || ^19.0.0
@@ -2072,7 +2072,7 @@ packages:
 
 snapshots:
 
-  '@acongm-peng/platform-header@file:apps/auth/vendor/acongm-peng-platform-header-0.4.0.tgz(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@acongm-peng/platform-header@file:apps/auth/vendor/acongm-peng-platform-header-0.6.0.tgz(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@base-ui/react': 1.6.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react: 19.2.8

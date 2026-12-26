@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { ACONGM_THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { ACONGM_THEME_BOOT_SCRIPT } from "@acongm-peng/platform-header/theme";
 
 export const metadata: Metadata = {
   title: "Acongm Auth",
