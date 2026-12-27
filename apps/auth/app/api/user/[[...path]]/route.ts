@@ -42,9 +42,15 @@ async function proxy(request: NextRequest, path?: string[]) {
       upstreamUrl(path, request.nextUrl.search),
       init,
     );
+    // fetch 已解压上游正文，原编码和压缩长度会使浏览器再次解压。
+    const responseHeaders = new Headers(upstream.headers);
+    responseHeaders.delete('content-encoding');
+    responseHeaders.delete('content-length');
+    responseHeaders.delete('transfer-encoding');
+    responseHeaders.set('cache-control', 'private, no-store');
     return new NextResponse(upstream.body, {
       status: upstream.status,
-      headers: upstream.headers,
+      headers: responseHeaders,
     });
   } catch {
     return NextResponse.json(
