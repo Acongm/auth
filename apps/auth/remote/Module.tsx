@@ -31,11 +31,11 @@ const roots = new WeakMap<HTMLElement, Root>();
  */
 export const mount = (element: HTMLElement, props: RemoteProps) => {
   if (roots.has(element)) return;
-  const shadow = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
+  element.dataset.acAccount = '';
   const styles = document.createElement('style');
   styles.textContent = __ACCOUNT_STYLES__;
   const content = document.createElement('div');
-  shadow.replaceChildren(styles, content);
+  element.replaceChildren(styles, content);
   const root = createRoot(content);
   roots.set(element, root);
   root.render(<Account {...props} />);
@@ -45,5 +45,8 @@ export const mount = (element: HTMLElement, props: RemoteProps) => {
 export const unmount = (element: HTMLElement) => {
   const root = roots.get(element);
   roots.delete(element);
-  if (root) queueMicrotask(() => root.unmount());
+  if (!root) return;
+  delete element.dataset.acAccount;
+  element.replaceChildren();
+  queueMicrotask(() => root.unmount());
 };
