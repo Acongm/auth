@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from '@acongm-peng/base-ui/icons'
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { getAuthBaseUrl } from './client';
@@ -115,7 +116,7 @@ export function AuthAccountMenu({
                 ) : null}
               </div>
               <span className="acongm-auth-menu-trigger__chevron" aria-hidden>
-                ▾
+                <ChevronDown size={16} />
               </span>
             </>
           )}

@@ -20,6 +20,11 @@
     "test:e2e": "pnpm --filter @acongm-peng/config build && playwright test",
     "test:e2e:ui": "pnpm --filter @acongm-peng/config build && playwright test --ui"
   },
+  "pnpm": {
+    "overrides": {
+      "@acongm-peng/base-ui": "file:apps/auth/vendor/acongm-peng-base-ui-0.3.0.tgz"
+    }
+  },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
     "@acongm-peng/config": "workspace:*"
