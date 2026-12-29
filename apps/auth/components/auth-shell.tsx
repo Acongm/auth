@@ -1,5 +1,5 @@
 import { PlatformBar } from '@/components/platform-bar';
-import { Github } from "lucide-react";
+import { Github } from "@acongm-peng/platform-header/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
