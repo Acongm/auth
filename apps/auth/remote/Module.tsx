@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { BaseUIProvider } from '@acongm-peng/base-ui';
 import type { RemoteProps } from '@acongm-peng/platform-header/remote';
 import { AccountContent } from '@/components/account-content';
 
@@ -38,7 +39,11 @@ export const mount = (element: HTMLElement, props: RemoteProps) => {
   element.replaceChildren(styles, content);
   const root = createRoot(content);
   roots.set(element, root);
-  root.render(<Account {...props} />);
+  root.render(
+    <BaseUIProvider portalContainer={element}>
+      <Account {...props} />
+    </BaseUIProvider>,
+  );
 };
 
 /** 离开账号页时卸载私有表单及其会话订阅。 */

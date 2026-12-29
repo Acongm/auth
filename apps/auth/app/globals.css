@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@acongm-peng/ui-theme/tokens.css";
+@import "@acongm-peng/base-ui/style.css";
 
 /**
  * __CUSTOM__TAG__
@@ -47,4 +48,32 @@ a {
 button,
 input {
   font: inherit;
+}
+
+@media (width < 40rem) {
+  .auth-screen {
+    min-height: calc(100dvh - var(--ac-header-height, 56px));
+    padding: 1rem max(0.75rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    background: var(--card);
+    overflow-wrap: anywhere;
+  }
+
+  .auth-screen [data-slot="card"] {
+    min-width: 0;
+    gap: 0.875rem;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .auth-screen [data-slot="button"] {
+    min-height: 44px;
+  }
+
+  .auth-screen :is(input, textarea) {
+    font-size: 1rem;
+  }
 }

@@ -328,7 +328,7 @@ export function LoginForm() {
       description="通过 auth.acongm.com 完成邮箱或第三方登录，并在所有 acongm.com 子域共享会话。"
       title="统一登录中转"
     >
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         <div>
           <h2 className="text-2xl font-semibold">
             {mode === "signin" ? "登录到 Acongm" : "注册 Acongm 账号"}
@@ -477,7 +477,7 @@ export function LoginForm() {
           </Alert>
         ) : null}
 
-        <p className="text-xs leading-5 text-muted-foreground">
+        <p className="hidden text-xs leading-5 text-muted-foreground sm:block">
           其他应用可跳转至{" "}
           <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">
             https://auth.acongm.com/login?return_to=...

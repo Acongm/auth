@@ -34,6 +34,9 @@ test.describe('Platform v2 auth quality gate browser smoke (#37)', () => {
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     };
     await expect(page.getByLabel('邮箱')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: '邮箱登录' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: '使用 Google 登录' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     await choose('切换到深色模式');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.goto('/account');

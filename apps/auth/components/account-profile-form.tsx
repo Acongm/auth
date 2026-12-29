@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '@acongm-peng/base-ui';
 import {
   getUserMe,
   updateUserProfile,
@@ -89,7 +90,7 @@ export function AccountProfileForm({ shellOrigin, notifySessionChange, baseUrl }
   }
   if (guest || !userId || !accessToken) {
     return (
-      <Card className="space-y-4 p-6">
+      <Card className="sm:space-y-4 sm:p-6">
         <div>
           <h2 className="text-lg font-semibold">当前是访客身份</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -339,19 +340,22 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionC
     );
   };
 
+  // Select 通过 onValueChange 回传值，和原生输入一样计入保存后的编辑版本。
+  const markEdited = () => {
+    editVersion.current += 1;
+    if (feedback?.status === 'saved') setFeedback(null);
+  };
+
   return (
-    <div className="space-y-6" onChangeCapture={() => {
-      editVersion.current += 1;
-      if (feedback?.status === 'saved') setFeedback(null);
-    }}>
-      <Card className="space-y-4 p-6">
+    <div className="space-y-6" onChangeCapture={markEdited}>
+      <Card className="sm:space-y-4 sm:p-6">
         <div>
           <h2 className="text-lg font-semibold">身份信息</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden text-sm text-muted-foreground sm:block">
             这些字段来自经过验证的 Supabase principal / server userInfo，只读展示。
           </p>
         </div>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <dl className="grid gap-2 text-sm max-sm:[&>div]:grid max-sm:[&>div]:grid-cols-[7rem_minmax(0,1fr)] sm:grid-cols-2 sm:gap-3">
           <div><dt className="text-muted-foreground">User ID</dt><dd className="break-all font-mono">{identity.id}</dd></div>
           <div><dt className="text-muted-foreground">Display name</dt><dd>{identity.displayName || '—'}</dd></div>
           <div><dt className="text-muted-foreground">Email</dt><dd>{identity.email || '—'}</dd></div>
@@ -361,10 +365,10 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionC
         </dl>
       </Card>
 
-      <Card className="space-y-5 p-6">
+      <Card className="sm:space-y-5 sm:p-6">
         <div>
           <h2 className="text-lg font-semibold">应用资料</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden text-sm text-muted-foreground sm:block">
             display name、avatar 和 preferences 来自 public.profiles；不会把 user_metadata 当授权来源。
           </p>
         </div>
@@ -395,10 +399,10 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionC
         {saveControls('profile')}
       </Card>
 
-      <Card id="settings" ref={revealSettings} role="region" aria-labelledby="settings-heading" tabIndex={-1} className="space-y-5 p-6">
+      <Card id="settings" ref={revealSettings} role="region" aria-labelledby="settings-heading" tabIndex={-1} className="sm:space-y-5 sm:p-6">
         <div>
           <h2 id="settings-heading" className="text-lg font-semibold">界面偏好</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden text-sm text-muted-foreground sm:block">
             通过 /api/user/settings 写入 language / theme / defaultModel / defaultPrompt。
           </p>
         </div>
@@ -408,43 +412,44 @@ function ProfileEditor({ userId, email, accessToken, rejectToken, notifySessionC
           <Input value={language} onChange={(event) => setLanguage(event.target.value)} maxLength={16} />
         </label>
 
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">Theme</span>
-          <select
+        <div className="space-y-2 text-sm">
+          <label htmlFor="account-theme" className="block font-medium">Theme</label>
+          <Select
+            id="account-theme"
+            className="w-full"
+            items={THEME_OPTIONS}
             value={theme}
-            onChange={(event) =>
-              setTheme(event.target.value as UserSettingsView['theme'])
-            }
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {THEME_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={(value) => {
+              markEdited();
+              setTheme(value);
+            }}
+          />
+        </div>
 
-        <label className="block space-y-2 text-sm">
-          <span id="model-label" className="font-medium">默认模型</span>
-          <select
+        <div className="space-y-2 text-sm">
+          <label id="model-label" htmlFor="account-default-model" className="block font-medium">默认模型</label>
+          <Select
             id="account-default-model"
             aria-labelledby="model-label"
             aria-describedby="model-help"
+            className="w-full"
+            items={[
+              { value: '', label: '跟随系统' },
+              ...(defaultModel && !models.includes(defaultModel)
+                ? [{ value: defaultModel, label: defaultModel, disabled: true }]
+                : []),
+              ...models.map((model) => ({ value: model, label: model })),
+            ]}
             value={defaultModel}
-            onChange={(event) => setDefaultModel(event.target.value)}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">跟随系统</option>
-            {defaultModel && !models.includes(defaultModel) && (
-              <option value={defaultModel} disabled>{defaultModel}</option>
-            )}
-            {models.map((model) => <option key={model} value={model}>{model}</option>)}
-          </select>
+            onValueChange={(value) => {
+              markEdited();
+              setDefaultModel(value);
+            }}
+          />
           <span id="model-help" className="text-xs text-muted-foreground">
             必须是服务端 allow-list 中的模型。
           </span>
-        </label>
+        </div>
 
         <label className="block space-y-2 text-sm">
           <span className="font-medium">默认 Prompt</span>

@@ -13,9 +13,9 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
   return (
     <>
     <PlatformBar current="login" />
-    <main className="relative flex min-h-[calc(100dvh-var(--ac-header-height))] items-center justify-center px-4 py-10">
-      <div className="grid w-full max-w-5xl gap-8 lg:grid-cols-[1.1fr_0.9fr]">
-        <Card className="bg-card/70 p-8 backdrop-blur">
+    <main className="auth-screen relative flex min-h-[calc(100dvh-var(--ac-header-height))] justify-center sm:items-center sm:px-4 sm:py-10">
+      <div className="grid w-full max-w-5xl sm:gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+        <Card className="bg-card/70 p-8 backdrop-blur max-sm:sr-only">
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">
             Platform v2 SSO
           </p>

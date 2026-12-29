@@ -77,14 +77,16 @@ test('settings response keeps later field values and the next PATCH omits unchan
   const result = await holdSave(page, 'settings', { settings: { ...settings, language: 'en' }, userInfo });
   expect(result.patch).toEqual({ language: 'en' });
   await language.fill('ja');
-  await theme.selectOption('dark');
-  await model.selectOption('deepseek-v4-pro');
+  await theme.click();
+  await page.getByRole('option', { name: '深色', exact: true }).click();
+  await model.click();
+  await page.getByRole('option', { name: 'deepseek-v4-pro', exact: true }).click();
   await prompt.fill('new draft');
   result.respond();
   await expect(save).toBeEnabled();
   await expect(language).toHaveValue('ja');
-  await expect(theme).toHaveValue('dark');
-  await expect(model).toHaveValue('deepseek-v4-pro');
+  await expect(theme).toHaveText('深色');
+  await expect(model).toHaveText('deepseek-v4-pro');
   await expect(prompt).toHaveValue('new draft');
   await expect(page.getByText('已保存。')).toHaveCount(0);
   await language.fill('en');
@@ -99,7 +101,9 @@ test('settings response keeps later field values and the next PATCH omits unchan
   next.respond();
   await expect(page.getByRole('status').filter({ hasText: '已保存。' })).toBeVisible();
   await expect(save).toBeFocused();
-  await model.selectOption('');
+  await model.click();
+  await page.getByRole('option', { name: '跟随系统', exact: true }).click();
+  await expect(page.getByText('已保存。')).toHaveCount(0);
   const reset = await holdSave(page, 'settings', {
     settings: { ...settings, language: 'en', theme: 'dark', chat: { ...settings.chat, defaultPrompt: 'new draft' } },
     userInfo,
@@ -107,7 +111,7 @@ test('settings response keeps later field values and the next PATCH omits unchan
   expect(reset.patch).toEqual({ defaultModel: null });
   reset.respond();
   await expect(save).toBeEnabled();
-  await expect(model).toHaveValue('');
+  await expect(model).toHaveText('跟随系统');
   await prompt.fill('another draft');
   await expect(page.getByText('已保存。')).toHaveCount(0);
 });
@@ -118,4 +122,19 @@ test('a failed account read never exposes a blank writable form', async ({ page 
   await page.goto('/account');
   await expect(page.getByText('read failed')).toBeVisible();
   await expect(page.getByRole('button', { name: /保存资料|保存偏好/ })).toHaveCount(0);
+});
+
+test('mobile settings use the viewport width and keep the shared picker on screen', async ({ page }) => {
+  await installAccountUser(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/account#settings');
+  const settings = page.getByRole('region', { name: '界面偏好' });
+  await expect(settings).toHaveCSS('border-top-width', '0px');
+  const model = page.getByRole('combobox', { name: '默认模型', exact: true });
+  await expect(model).toHaveText('跟随系统');
+  await model.click();
+  await expect(page.getByRole('listbox')).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.keyboard.press('Escape');
+  await expect(model).toBeFocused();
 });

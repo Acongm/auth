@@ -132,8 +132,18 @@ test('unmount removes private account content and its subscription', async ({ pa
   await installAccountUser(page);
   await openAccount(page, shell);
   await expect(page.getByLabel('Display name')).toBeVisible();
+  const model = page.getByRole('combobox', { name: '默认模型', exact: true });
+  await expect(model).toHaveAccessibleDescription('必须是服务端 allow-list 中的模型。');
+  await model.press('Enter');
+  await expect(page.locator('#slot').getByRole('listbox')).toBeVisible();
+  await expect(page.getByRole('option', { name: '跟随系统' })).toHaveCSS('display', 'flex');
+  await page.keyboard.press('Escape');
+  await expect(model).toBeFocused();
+  await model.click();
+  await expect(page.getByRole('listbox')).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('dispose')));
   await expect(page.locator('main')).toHaveCount(0);
+  await expect(page.getByRole('listbox')).toHaveCount(0);
   await page.evaluate(() => { location.hash = 'settings'; });
   await expect(page.getByLabel('Display name')).toHaveCount(0);
 });
